@@ -16,6 +16,7 @@
 12. Services MUST NOT directly modify another service's authoritative data.
 13. Event publication MUST be reliable and recoverable (transactional outbox or equivalent).
 14. Historical mission reconstruction MUST be supported.
+15. Actor identity MUST come from a verified context (VerifiedActorContext or SPIFFE peer), never from an untrusted request body.
 
 ## Before Implementing a Service
 
@@ -25,10 +26,14 @@ The AI MUST:
 2. Identify authoritative entities.
 3. Define commands, queries and events.
 4. Define state machines and transition rules.
-5. Define authorization requirements.
+5. Define authorization requirements (use the policy files under `policies/` when SPIFFE is enabled).
 6. Define persistence and recovery behavior.
 7. Define logging and telemetry requirements.
 8. Create automated conformance tests.
+
+## Optional SPIFFE enhancement
+
+When SPIFFE mTLS is enabled, follow the ID scheme and allow-lists in `docs/spiffe-identity.md`. The reference implementation works without it.
 
 ## Completion Criteria
 

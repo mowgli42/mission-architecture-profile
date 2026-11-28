@@ -1,0 +1,8 @@
+service: task-service
+spiffe_id: spiffe://prod.mission.example/map/task-service
+deny_default: true
+allow:
+  - id: spiffe://prod.mission.example/map/operator-gateway
+    operations: ["*"]
+  - id: spiffe://prod.mission.example/map/debrief-service
+    operations: ["get_task", "list_task_events"]

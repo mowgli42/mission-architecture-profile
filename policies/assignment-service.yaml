@@ -1,0 +1,8 @@
+service: assignment-service
+spiffe_id: spiffe://prod.mission.example/map/assignment-service
+deny_default: true
+allow:
+  - id: spiffe://prod.mission.example/map/operator-gateway
+    operations: ["*"]
+  - id: spiffe://prod.mission.example/map/debrief-service
+    operations: ["get_assignment", "list_assignment_events"]
