@@ -1,27 +1,36 @@
-# Outbox Dispatcher & Reliable Publication
+# Outbox Dispatcher, Shared Journal & Service Hardening
 
 ## 1. Atomic Write vs. Asynchronous Publish
 MAP services separate **state commitment** from **event distribution**:
-1. **Atomic Write (Synchronous):** When a service accepts a command, it writes the updated domain entity and the corresponding `state-transition-event` row into its local SQLite `outbox` table inside **one database transaction**. If the transaction fails, neither state nor event exists.
-2. **Asynchronous Publish (Background):** `OutboxDispatcher` polls `outbox WHERE status = 'pending'` in insertion order (`rowid ASC`), hands each payload to the configured `EventSink`, and marks the row `status = 'published'` only after the sink acknowledges receipt.
+1. **Atomic Write (Synchronous):** When a service accepts a command, it writes the updated domain entity and the corresponding `state-transition-event` row into its local SQLite `outbox` table inside **one database transaction**.
+2. **Asynchronous Publish (Background):** `OutboxDispatcher` polls `outbox WHERE status = 'pending'` in insertion order (`rowid ASC`), validates the payload against `schemas/events/state-transition-event.schema.json`, hands each payload to the configured `EventSink`, and marks the row `status = 'published'` only after sink acknowledgment.
 
-The `outbox` table + authoritative domain tables remain the sole source of truth. The dispatcher holds no durable state of its own.
+The `outbox` table + authoritative domain tables remain the sole source of truth.
 
-## 2. At-Least-Once Delivery vs. Exactly-Once Trade-Off
-Distributed dual-writes across SQLite and an external sink cannot guarantee true exactly-once network delivery without a two-phase commit coordinator. MAP chooses **at-least-once publication paired with idempotent consumer deduplication**:
-- **Dispatcher guarantee:** Every committed outbox row is delivered at least once. A crash between `sink.publish()` and `UPDATE outbox SET status = 'published'` causes the row to be re-sent on restart.
-- **Consumer expectation:** Downstream consumers and event journals **must deduplicate by `event_id`** (UUIDv4). Both `InMemorySink` and `JsonlFileSink` enforce `event_id` idempotency out of the box.
+## 2. At-Least-Once Delivery, Bounded Retries & Dead-Letter Quarantine
+- **At-least-once delivery:** Every committed outbox row is delivered at least once; consumers deduplicate by `event_id`.
+- **Runtime JSON Schema gate:** Reference services instantiate `OutboxDispatcher` with `build_event_schema_validator()`. Schema violations are non-retryable and move immediately to `status = 'dead_letter'`.
+- **Bounded retries (`max_attempts`, default `5`):** Transient sink errors increment `attempts` and keep `status = 'pending'`. Once `attempts >= max_attempts`, the row transitions to `status = 'dead_letter'` with `dead_lettered_at` and `last_error` populated so a single poison message never stalls subsequent events.
 
-## 3. Observing Unpublished Events (Operators & AI Agents)
-In alignment with **Principle 4 (No ambiguous health)**, publication lag is exposed separately from process liveness:
-- **HTTP Health Endpoint:** `GET /health/outbox` reports `pending_events` and `freshness` (`caught_up` vs. `lagging`).
-- **Direct SQL Inspection:** Operators or diagnostic agents can query `SELECT event_id, attempts, last_error FROM outbox WHERE status = 'pending';` to distinguish transient backpressure from malformed payloads.
-- **Structured Logs:** Every publish attempt emits `service`, `event_id`, `correlation_id`, `causation_id`, and `attempt`.
+## 3. Observing Outbox & Dead-Letter Health
+`GET /health/outbox` reports:
+- `pending_events` and `freshness` (`caught_up` vs. `lagging`)
+- `dead_letter_events` and `status` (`healthy` vs. `degraded`)
 
-## 4. Failure Modes and Recovery
+## 4. Pointing the Shared Event Journal at Service Sinks
+Each service writes to its own `JsonlFileSink`. The `SharedEventJournal` is a read-side merge only:
 
-| Failure Mode | System Behavior | Recovery Mechanism |
-| :--- | :--- | :--- |
-| **Crash after DB commit, before publish** | Row remains `status = 'pending'` in SQLite WAL. | On startup, `OutboxDispatcher.run_forever()` immediately runs `dispatch_once()` before sleeping. |
-| **Crash after sink handoff, before DB ack** | Row remains `status = 'pending'`; sink already has the event. | Dispatcher replays the row on restart; consumer deduplicates via `event_id`. |
-| **Transient sink / broker outage** | Exception is caught; `attempts` increments and `last_error` is recorded while `status` stays `'pending'`. | Next polling tick retries in FIFO order without dropping events. |
+```python
+from debrief.journal import SharedEventJournal
+from debrief.reconstruct import reconstruct_from_journal
+
+journal = SharedEventJournal("var/journal/shared-events.jsonl")
+journal.merge_sinks([
+    "var/sinks/task-service.jsonl",
+    "var/sinks/assignment-service.jsonl",
+])
+debrief = reconstruct_from_journal(journal, correlation_id="...")
+```
+
+## 5. Trusted Identity Boundary
+Command endpoints must inject `actor: VerifiedActorContext = Depends(resolve_verified_actor)` and record `actor.to_event_actor()` inside the event payload. Do not accept actor identity from the request body.

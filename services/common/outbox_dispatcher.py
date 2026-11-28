@@ -9,20 +9,20 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
+from services.common.schema_validation import (
+    EventSchemaValidationError,
+    build_event_schema_validator,
+)
+
 logger = logging.getLogger("map.outbox_dispatcher")
 
 
 class EventSink(Protocol):
-    """Target transport sink for published state-transition events."""
-
     def publish(self, event: dict[str, Any]) -> None:
-        """Hand off a single event payload. Raise an exception on delivery failure."""
         ...
 
 
 class InMemorySink:
-    """In-memory sink for deterministic unit/recovery tests and consumer-side dedup."""
-
     def __init__(self, *, deduplicate: bool = True) -> None:
         self.events: list[dict[str, Any]] = []
         self._seen_event_ids: set[str] = set()
@@ -45,8 +45,6 @@ class InMemorySink:
 
 
 class JsonlFileSink:
-    """Append-only JSONL sink simulating an external event journal without infrastructure."""
-
     def __init__(self, file_path: Path | str, *, deduplicate: bool = True) -> None:
         self.file_path = Path(file_path)
         self.file_path.parent.mkdir(parents=True, exist_ok=True)
@@ -87,15 +85,6 @@ class OutboxRow:
 
 
 class OutboxDispatcher:
-    """
-    At-least-once outbox publisher for SQLite-backed MAP services.
-
-    Guarantees:
-    - Authoritative state + outbox rows remain the sole source of truth.
-    - Rows are marked 'published' ONLY after sink.publish() succeeds.
-    - Process restarts automatically resume all rows still in 'pending' status.
-    """
-
     def __init__(
         self,
         db_path: Path | str,
@@ -104,13 +93,17 @@ class OutboxDispatcher:
         service_name: str,
         batch_size: int = 50,
         poll_interval_seconds: float = 0.25,
+        max_attempts: int = 5,
         validator: Callable[[dict[str, Any]], None] | None = None,
     ) -> None:
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be >= 1")
         self.db_path = Path(db_path)
         self.sink = sink
         self.service_name = service_name
         self.batch_size = batch_size
         self.poll_interval_seconds = poll_interval_seconds
+        self.max_attempts = max_attempts
         self.validator = validator
         self._stop_event = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
@@ -123,27 +116,18 @@ class OutboxDispatcher:
         return conn
 
     def ensure_dispatch_columns(self) -> None:
-        """
-        Ensures operational tracking columns exist on the existing outbox table
-        without altering authoritative domain state.
-        """
         with self._connect() as conn:
-            cols = {
-                row["name"]
-                for row in conn.execute("PRAGMA table_info(outbox);").fetchall()
-            }
+            cols = {row["name"] for row in conn.execute("PRAGMA table_info(outbox);").fetchall()}
             if "status" not in cols:
-                conn.execute(
-                    "ALTER TABLE outbox ADD COLUMN status TEXT NOT NULL DEFAULT 'pending';"
-                )
+                conn.execute("ALTER TABLE outbox ADD COLUMN status TEXT NOT NULL DEFAULT 'pending';")
             if "published_at" not in cols:
                 conn.execute("ALTER TABLE outbox ADD COLUMN published_at TEXT;")
             if "attempts" not in cols:
-                conn.execute(
-                    "ALTER TABLE outbox ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0;"
-                )
+                conn.execute("ALTER TABLE outbox ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0;")
             if "last_error" not in cols:
                 conn.execute("ALTER TABLE outbox ADD COLUMN last_error TEXT;")
+            if "dead_lettered_at" not in cols:
+                conn.execute("ALTER TABLE outbox ADD COLUMN dead_lettered_at TEXT;")
 
     def fetch_pending(self, conn: sqlite3.Connection) -> list[OutboxRow]:
         cursor = conn.execute(
@@ -158,11 +142,7 @@ class OutboxDispatcher:
         )
         rows: list[OutboxRow] = []
         for r in cursor.fetchall():
-            payload = (
-                json.loads(r["payload"])
-                if isinstance(r["payload"], str)
-                else r["payload"]
-            )
+            payload = json.loads(r["payload"]) if isinstance(r["payload"], str) else r["payload"]
             rows.append(
                 OutboxRow(
                     rowid=r["rowid"],
@@ -175,10 +155,6 @@ class OutboxDispatcher:
         return rows
 
     def dispatch_once(self) -> int:
-        """
-        Polls and publishes one batch of pending outbox events synchronously.
-        Returns the count of events successfully published in this pass.
-        """
         self.ensure_dispatch_columns()
         published_count = 0
 
@@ -186,6 +162,7 @@ class OutboxDispatcher:
             pending_rows = self.fetch_pending(conn)
 
             for row in pending_rows:
+                next_attempt = row.attempts + 1
                 correlation_id = row.payload.get("correlation_id")
                 causation_id = row.payload.get("causation_id")
                 log_ctx = {
@@ -193,14 +170,14 @@ class OutboxDispatcher:
                     "event_id": row.event_id,
                     "correlation_id": correlation_id,
                     "causation_id": causation_id,
-                    "attempt": row.attempts + 1,
+                    "attempt": next_attempt,
+                    "max_attempts": self.max_attempts,
                 }
 
                 try:
                     if self.validator is not None:
                         self.validator(row.payload)
 
-                    # Hand off to sink BEFORE mutating outbox status (at-least-once)
                     self.sink.publish(row.payload)
 
                     now_iso = datetime.now(timezone.utc).isoformat()
@@ -209,63 +186,64 @@ class OutboxDispatcher:
                         UPDATE outbox
                         SET status = 'published',
                             published_at = ?,
-                            attempts = attempts + 1,
+                            attempts = ?,
                             last_error = NULL
                         WHERE rowid = ? AND status = 'pending'
                         """,
-                        (now_iso, row.rowid),
+                        (now_iso, next_attempt, row.rowid),
                     )
                     published_count += 1
                     logger.info("Outbox event published", extra=log_ctx)
 
                 except Exception as exc:
-                    # Leave status = 'pending' so subsequent runs or restarts retry
+                    is_schema_error = isinstance(exc, EventSchemaValidationError)
+                    exhausted = is_schema_error or (next_attempt >= self.max_attempts)
+                    new_status = "dead_letter" if exhausted else "pending"
+                    dead_lettered_at = datetime.now(timezone.utc).isoformat() if exhausted else None
+
                     conn.execute(
                         """
                         UPDATE outbox
-                        SET attempts = attempts + 1,
-                            last_error = ?
+                        SET status = ?,
+                            attempts = ?,
+                            last_error = ?,
+                            dead_lettered_at = ?
                         WHERE rowid = ? AND status = 'pending'
                         """,
-                        (str(exc), row.rowid),
+                        (new_status, next_attempt, str(exc), dead_lettered_at, row.rowid),
                     )
-                    logger.warning(
-                        "Outbox publish failed; row remains pending for retry",
-                        extra={**log_ctx, "error": str(exc)},
-                    )
+
+                    if exhausted:
+                        logger.error("Outbox event moved to dead_letter", extra={**log_ctx, "error": str(exc)})
+                    else:
+                        logger.warning("Outbox publish failed; row remains pending for retry", extra={**log_ctx, "error": str(exc)})
 
         return published_count
 
     def pending_count(self) -> int:
-        """Observability helper for operators and AI agents inspecting backlog depth."""
         self.ensure_dispatch_columns()
         with self._connect() as conn:
-            row = conn.execute(
-                "SELECT COUNT(*) AS cnt FROM outbox WHERE status = 'pending';"
-            ).fetchone()
+            row = conn.execute("SELECT COUNT(*) AS cnt FROM outbox WHERE status = 'pending';").fetchone()
+            return int(row["cnt"])
+
+    def dead_letter_count(self) -> int:
+        self.ensure_dispatch_columns()
+        with self._connect() as conn:
+            row = conn.execute("SELECT COUNT(*) AS cnt FROM outbox WHERE status = 'dead_letter';").fetchone()
             return int(row["cnt"])
 
     async def run_forever(self) -> None:
-        """Async polling loop suitable for FastAPI lifespan background execution."""
-        logger.info(
-            "Starting outbox dispatcher loop",
-            extra={"service": self.service_name, "db_path": str(self.db_path)},
-        )
-        # Immediate recovery drain on startup before entering sleep interval
+        logger.info("Starting outbox dispatcher loop", extra={"service": self.service_name, "db_path": str(self.db_path)})
         while not self._stop_event.is_set():
             await asyncio.to_thread(self.dispatch_once)
             try:
-                await asyncio.wait_for(
-                    self._stop_event.wait(), timeout=self.poll_interval_seconds
-                )
+                await asyncio.wait_for(self._stop_event.wait(), timeout=self.poll_interval_seconds)
             except asyncio.TimeoutError:
                 continue
 
     def start(self) -> asyncio.Task[None]:
         self._stop_event.clear()
-        self._task = asyncio.create_task(
-            self.run_forever(), name=f"outbox-dispatcher-{self.service_name}"
-        )
+        self._task = asyncio.create_task(self.run_forever(), name=f"outbox-dispatcher-{self.service_name}")
         return self._task
 
     async def stop(self) -> None:
@@ -273,3 +251,23 @@ class OutboxDispatcher:
         if self._task is not None:
             await self._task
             self._task = None
+
+
+def create_reference_dispatcher(
+    db_path: Path | str,
+    sink: EventSink,
+    *,
+    service_name: str,
+    schema_path: Path | str | None = None,
+    max_attempts: int = 5,
+    poll_interval_seconds: float = 0.25,
+) -> OutboxDispatcher:
+    validator = build_event_schema_validator(schema_path) if schema_path is not None else build_event_schema_validator()
+    return OutboxDispatcher(
+        db_path=db_path,
+        sink=sink,
+        service_name=service_name,
+        max_attempts=max_attempts,
+        poll_interval_seconds=poll_interval_seconds,
+        validator=validator,
+    )
