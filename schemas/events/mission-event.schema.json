@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mowgli42/mission-architecture-profile/schemas/events/mission-event.schema.json",
+  "title": "MissionEvent",
+  "description": "Envelope for all mission domain events in MAP",
+  "type": "object",
+  "required": ["eventId", "missionId", "eventType", "sequence", "occurredAt", "payload"],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique identifier for this event instance"
+    },
+    "missionId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Aggregate identifier"
+    },
+    "eventType": {
+      "type": "string",
+      "description": "Stable event type name (e.g., MissionCreated, MissionStarted)"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Monotonic sequence number within the mission aggregate"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 timestamp when the event occurred"
+    },
+    "correlationId": {
+      "type": "string",
+      "description": "Optional correlation identifier for tracing"
+    },
+    "causationId": {
+      "type": "string",
+      "description": "Optional identifier of the command or event that caused this event"
+    },
+    "payload": {
+      "type": "object",
+      "description": "Event-specific data. Must conform to the schema for the given eventType."
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Optional non-functional metadata"
+    }
+  },
+  "additionalProperties": false
+}

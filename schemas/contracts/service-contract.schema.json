@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mowgli42/mission-architecture-profile/schemas/contracts/service-contract.schema.json",
+  "title": "ServiceContract",
+  "description": "Describes the commands, queries, and events a MAP service exposes",
+  "type": "object",
+  "required": ["serviceName", "version", "commands", "queries", "events"],
+  "properties": {
+    "serviceName": { "type": "string" },
+    "version": { "type": "string" },
+    "commands": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/command" }
+    },
+    "queries": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/query" }
+    },
+    "events": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/event" }
+    }
+  },
+  "$defs": {
+    "command": {
+      "type": "object",
+      "required": ["name", "payloadSchema"],
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "payloadSchema": { "type": "object" }
+      }
+    },
+    "query": {
+      "type": "object",
+      "required": ["name", "responseSchema"],
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "responseSchema": { "type": "object" }
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": ["name", "payloadSchema"],
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "payloadSchema": { "type": "object" }
+      }
+    }
+  }
+}
