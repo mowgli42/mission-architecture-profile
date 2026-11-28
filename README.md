@@ -2,40 +2,54 @@
 
 An opinionated implementation architecture for observable, stateful, auditable mission management systems.
 
-## Purpose
-MAP defines a normative, implementation-oriented architecture for systems that manage missions (e.g., flight test, operational, training, or contingency missions) with the following non-negotiable properties:
+MAP is a complementary **implementation profile** to standards such as Open Mission Systems (OMS). OMS standardizes *how* components communicate. MAP standardizes *how to build* components that can be operated, understood, diagnosed, and reconstructed after a mission.
 
-- **Observable**: Every meaningful state change is emitted as a typed, versioned event.
-- **Stateful**: Current mission state is a pure projection of the ordered event log.
-- **Auditable**: The event log is immutable, append-only, and sufficient for full reconstruction and forensic debrief.
+## Core Foundation
 
-The architecture is deliberately opinionated so that teams building mission-planning, mission-execution, or post-mission analysis systems can share contracts, tooling, and conformance tests.
+Three concepts are foundational:
+
+1. **Services define responsibility** — Every operational capability has a clearly defined service boundary, API, ownership, and lifecycle.
+2. **State defines operational truth** — Every important mission object has an explicit state model, valid transitions, and a record of why its state changed.
+3. **Events and logs define history** — Every significant action, decision, state transition, and failure is recorded in a common, correlated event model.
+
+The objective is not merely interoperability. It is to make the system understandable, observable, diagnosable, and reconstructable.
+
+## Positioning
+
+| Layer | Role |
+|-------|------|
+| OMS / UCI / AMS GRA | Interoperability and external contracts |
+| **MAP (this repo)** | Implementation rules, service patterns, state models, event contracts, operational observability |
+| Mission applications | Ground control, fleet management, sensor management, task management, operator workflows, debriefing |
+| Runtime infrastructure | Message bus, persistent state, event journal, telemetry, identity, audit, service lifecycle |
+
+## Five Non-Negotiable Principles
+
+1. **No ownerless state** — Every authoritative data element belongs to exactly one service.
+2. **No invisible transitions** — Every operational state change has an auditable event.
+3. **No untraceable operations** — Every command and resulting operation has a correlation and causation chain.
+4. **No ambiguous health** — Operational condition, service health, and data freshness are distinct.
+5. **No unprovable debrief conclusions** — Historical facts must be distinguishable from AI-generated analysis.
 
 ## Deliverables
 
 | Deliverable | Location | Status |
 |-------------|----------|--------|
-| Normative architecture specification | `docs/architecture.md` | Initial |
-| OpenSpec requirements (Gherkin scenarios) | `openspec/` | Initial |
+| Normative architecture specification (MMA-001+) | `docs/` | In progress |
+| OpenSpec requirements using Gherkin scenarios | `openspec/` | Initial |
 | JSON Schema definitions for service contracts and events | `schemas/` | Initial |
 | Reference service implementation | `reference-service/` | Stub |
-| AI coding Skill | `skills/` | Stub |
+| AI coding Skill | `skills/` | Updated |
 | MCP server | `mcp/` | Stub |
 | Automated conformance test suite | `tests/conformance/` | Stub |
-| Reference mission reconstruction and debriefing implementation | `debrief/` | Stub |
+| Reference mission reconstruction and debriefing | `debrief/` | Stub |
 
 ## Quick Start
-1. Read `docs/architecture.md`.
-2. Review the OpenSpec in `openspec/specs/`.
-3. Validate events against `schemas/events/`.
-4. Run the reference service and conformance tests (once implemented).
 
-## Design Principles
-- Event-sourced aggregates for missions and related entities.
-- Explicit service contracts (commands, queries, events).
-- Reconstruction-first: debrief and audit must be possible from the event log alone.
-- Minimal external dependencies in the normative core.
-- AI-assisted implementation via the provided Skill and MCP server.
+1. Read `docs/MMA-001-principles.md` (mandatory rules).
+2. Review service responsibilities and the standard service anatomy.
+3. Validate events against the schemas in `schemas/`.
+4. Use the AI Skill in `skills/` when generating new services.
 
 ## License
-MIT (or as specified in LICENSE).
+MIT

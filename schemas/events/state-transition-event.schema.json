@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mowgli42/mission-architecture-profile/schemas/events/state-transition-event.schema.json",
+  "title": "StateTransitionEvent",
+  "description": "Mandatory auditable record for every operational state transition (Rule 4)",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "entity_id",
+    "entity_type",
+    "previous_state",
+    "new_state",
+    "timestamp",
+    "actor",
+    "source_service",
+    "reason_code",
+    "correlation_id",
+    "version"
+  ],
+  "properties": {
+    "event_id": { "type": "string", "format": "uuid" },
+    "event_type": { "type": "string", "examples": ["TaskStateChanged", "PlatformStatusChanged"] },
+    "entity_id": { "type": "string" },
+    "entity_type": { "type": "string" },
+    "previous_state": { "type": "string" },
+    "new_state": { "type": "string" },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "actor": {
+      "type": "object",
+      "required": ["type", "id"],
+      "properties": {
+        "type": { "type": "string", "enum": ["operator", "service", "automation", "system"] },
+        "id": { "type": "string" }
+      }
+    },
+    "source_service": { "type": "string" },
+    "reason_code": { "type": "string" },
+    "reason_text": { "type": "string" },
+    "correlation_id": { "type": "string" },
+    "causation_id": { "type": "string" },
+    "version": { "type": "integer", "minimum": 1 },
+    "mission_id": { "type": "string" },
+    "metadata": { "type": "object", "additionalProperties": true }
+  },
+  "additionalProperties": false
+}

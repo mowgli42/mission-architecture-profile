@@ -1,20 +1,39 @@
-# MAP AI Coding Skill
+# Mission Architecture Engineering Skill
 
-## Purpose
-Guides AI coding assistants (Cursor, etc.) to produce MAP-conformant code.
+## Mandatory Rules
 
-## Instructions for the Assistant
-When implementing mission management features:
+1. Every operational capability MUST have a defined service owner.
+2. Every mutable entity MUST have an authoritative data owner.
+3. Every stateful entity MUST have an explicit state machine.
+4. All state transitions MUST be validated by the owning service.
+5. All state transitions MUST generate auditable operational events matching the state-transition-event schema.
+6. All commands MUST have unique identifiers.
+7. All related operations MUST propagate correlation IDs and causation IDs.
+8. Services MUST emit structured logs.
+9. Services MUST expose health and readiness.
+10. Service contracts MUST be versioned.
+11. Business logic MUST NOT reside exclusively in the UI.
+12. Services MUST NOT directly modify another service's authoritative data.
+13. Event publication MUST be reliable and recoverable (transactional outbox or equivalent).
+14. Historical mission reconstruction MUST be supported.
 
-1. Always start from the OpenSpec scenarios in `openspec/`.
-2. Emit events that validate against `schemas/events/`.
-3. Derive state only via pure projections of the event log.
-4. Include correlationId / causationId on events when available.
-5. Prefer additive schema changes; never mutate historical event shapes.
-6. Write or update conformance tests for any new behavior.
+## Before Implementing a Service
 
-## Example Prompt Fragment
-"Implement the CreateMission command handler according to the Mission Lifecycle OpenSpec. Emit a MissionCreated event matching the mission-event schema. Make the projection pure and deterministic."
+The AI MUST:
 
-## Status
-Initial guidance. Expand with more patterns as the reference implementation solidifies.
+1. Identify the service responsibility.
+2. Identify authoritative entities.
+3. Define commands, queries and events.
+4. Define state machines and transition rules.
+5. Define authorization requirements.
+6. Define persistence and recovery behavior.
+7. Define logging and telemetry requirements.
+8. Create automated conformance tests.
+
+## Completion Criteria
+
+A service is not complete until its contracts, state transitions, observability, error handling, and automated tests are implemented.
+
+## Reference
+
+See `docs/MMA-001-principles.md` for the full normative rules and the standard service anatomy.
