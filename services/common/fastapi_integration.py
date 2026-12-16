@@ -1,13 +1,33 @@
 from __future__ import annotations
 
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, AsyncIterator, Callable
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 
 from services.common.outbox_dispatcher import EventSink, OutboxDispatcher
 from services.common.schema_validation import build_event_schema_validator
+
+
+CORRELATION_HEADER = "X-Correlation-ID"
+_CORRELATION_RE = re.compile(r"[A-Za-z0-9._:-]{1,128}")
+
+
+def attach_correlation_echo(app: FastAPI) -> None:
+    """Echo a well-formed X-Correlation-ID request header on the response (settlement P4 / D2).
+
+    Malformed or missing values are ignored: no echo, no generation, no body change.
+    """
+
+    @app.middleware("http")
+    async def correlation_echo(request: Request, call_next: Callable[[Request], Any]) -> Response:
+        response: Response = await call_next(request)
+        value = request.headers.get(CORRELATION_HEADER)
+        if value is not None and _CORRELATION_RE.fullmatch(value):
+            response.headers[CORRELATION_HEADER] = value
+        return response
 
 
 def attach_outbox_dispatcher(
@@ -46,6 +66,7 @@ def attach_outbox_dispatcher(
             await dispatcher.stop()
 
     app.router.lifespan_context = lifespan
+    attach_correlation_echo(app)
 
     @app.get("/health/outbox", tags=["observability"])
     def outbox_health() -> dict[str, object]:
