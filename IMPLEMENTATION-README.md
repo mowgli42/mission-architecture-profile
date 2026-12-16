@@ -29,8 +29,7 @@ Schema enforcement is enabled by default on service apps. Tests may pass `enforc
 ## MCP
 
 ```bash
-PYTHONPATH=services/assignment-service/src:services/task-service/src:services/platform-service/src:. \
-  python mcp/server.py
+python mcp/server.py
 ```
 
 The MCP server reads repository specifications and caller-supplied event data only; it does not connect to live mission stores.
