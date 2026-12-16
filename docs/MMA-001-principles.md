@@ -44,7 +44,7 @@ A service MUST NOT directly modify another service’s authoritative data. It MA
 | Event Service | Mission event history |
 | Debrief Service | Mission reconstruction and analysis |
 
-Not every named capability is the same *kind* of component. Sensor/device interfaces, platform domain services, and system gateways (bridges to other platforms or AMS GRA / OMS peers) MUST be classified before implementation — see `docs/component-taxonomy.md`.
+Not every named capability is the same *kind* of component. Sensor/device interfaces (OMS Subsystem/Adapter), platform domain services (≠ OMS Platform), and **Isolators** (OMS boundary to external elements — not “gateway”, and not UCI Gateway Capability) MUST be classified before implementation — see `docs/component-taxonomy.md`. AMS GRA is an **onboard** mission-system GRA.
 
 ### Rule 2 — Separate commands, queries, events, and state
 

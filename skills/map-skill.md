@@ -22,12 +22,12 @@
 
 The AI MUST:
 
-1. **Classify the component kind** using `docs/component-taxonomy.md` (sensor/device interface vs platform domain service vs system gateway vs ordinary domain service). Complete the §6.1 checklist; do not collapse adapters and gateways into a generic domain service.
+1. **Classify the component kind** using `docs/component-taxonomy.md` (sensor/device interface vs platform domain service vs **isolator** vs ordinary domain service). Complete the §6.1 checklist; do not collapse Subsystem Adapters and Isolators into a generic domain service. Do not confuse Isolator with UCI Gateway Capability or SPIFFE operator-gateway.
 2. Identify the service responsibility (and fill the matching SERVICE.md template in that doc).
 3. Identify authoritative entities — and explicitly list what this component must never own.
 4. Define commands, queries and events (update `schemas/` / OpenSpec before inventing new ones).
 5. Define state machines and transition rules.
-6. Define authorization requirements (use the policy files under `policies/` when SPIFFE is enabled). Keep **operator-gateway** (identity) distinct from **system gateway** (peer systems).
+6. Define authorization requirements (use the policy files under `policies/` when SPIFFE is enabled). Keep **operator-gateway** (identity) distinct from **Isolator** (Mission Package external boundary).
 7. Define persistence and recovery behavior.
 8. Define logging and telemetry requirements.
 9. Create automated conformance tests.
@@ -43,4 +43,4 @@ A service is not complete until its contracts, state transitions, observability,
 ## Reference
 
 See `docs/MMA-001-principles.md` for the full normative rules and the standard service anatomy.  
-See `docs/component-taxonomy.md` for sensor vs platform vs gateway distinctions, worked examples, and copy-paste templates for other AIs.
+See `docs/component-taxonomy.md` for sensor vs platform vs Isolator distinctions (and Isolator vs UCI Gateway Capability), worked examples, and copy-paste templates for other AIs.
