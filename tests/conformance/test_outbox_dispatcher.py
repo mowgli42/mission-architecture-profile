@@ -53,10 +53,16 @@ def _make_state_transition_event(
     return {
         "event_id": str(uuid.uuid4()),
         "event_type": "StateTransitioned",
+        "schema_version": "1",
         "occurred_at": datetime.now(timezone.utc).isoformat(),
         "producer": "task-service",
         "correlation_id": correlation_id,
         "causation_id": causation_id,
+        "actor": {
+            "id": "spiffe://prod.mission.example/map/operator-gateway",
+            "kind": "service_account",
+            "auth_method": "test",
+        },
         "entity": {
             "type": "Task",
             "id": entity_id,
@@ -66,6 +72,7 @@ def _make_state_transition_event(
             "to": to_state,
             "reason": "operator_command_accepted",
         },
+        "version": 1,
     }
 
 

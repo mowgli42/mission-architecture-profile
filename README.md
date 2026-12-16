@@ -60,11 +60,11 @@ The objective is not merely interoperability. It is to make the system understan
 | UCI message map (own-platform vs Entity/Product; Opaque escape; tasking) | `docs/uci-message-map.md` | Draft |
 | OpenSpec requirements using Gherkin scenarios | `openspec/` | Initial |
 | JSON Schema definitions for service contracts and events | `schemas/` | Initial |
-| Reference service implementation | `reference-service/` | Stub |
+| Reference services (canonical) | `services/` | Working vertical slice |
 | AI coding Skill | `skills/` | Updated |
-| MCP server | `mcp/` | Stub |
-| Automated conformance test suite | `tests/conformance/` | Stub |
-| Reference mission reconstruction and debriefing | `debrief/` | Stub |
+| MCP server | `mcp/` | Informational |
+| Automated conformance test suite | `tests/conformance/` | Active |
+| Reference mission reconstruction and debriefing | `debrief/` | Working |
 
 ## Open research & prototype tracks
 
@@ -80,17 +80,20 @@ Architecture-review follow-ups are tracked as GitHub issues (parent [#6](https:/
 | [#12](https://github.com/mowgli42/mission-architecture-profile/issues/12) | Standards revision manifest |
 | [#13](https://github.com/mowgli42/mission-architecture-profile/issues/13) | MCP validation + architecture checks |
 | [#14](https://github.com/mowgli42/mission-architecture-profile/issues/14) | Measurable MAP success criteria |
+| [#16](https://github.com/mowgli42/mission-architecture-profile/issues/16) | Journal durability contract |
+| [#17](https://github.com/mowgli42/mission-architecture-profile/issues/17) | Developer quick start + scaffolding |
+| [#18](https://github.com/mowgli42/mission-architecture-profile/issues/18) | CI conformance gates |
 
-Phase 1 consistency (canonical event envelope, MMA-002, reconstruction hardening) landed in [#5](https://github.com/mowgli42/mission-architecture-profile/pull/5).
+Phase 1 consistency landed in [#5](https://github.com/mowgli42/mission-architecture-profile/pull/5). Section 3 developer-ready baseline work addresses docs authority, vertical-slice transitions, schema enforcement, and real API mission-thread demo.
 
 ## Quick Start
 
 1. Read **Why MAP exists** (above) — multi-agent coherence is the product goal.
-2. Read `docs/MMA-001-principles.md` (mandatory rules).
-3. Read `docs/MMA-002-mission-thread-architecture.md` for cross-service mission-thread / F2T2EA behavior.
-4. Read `docs/component-taxonomy.md` if the capability touches sensors, platforms, or Mission Package boundaries — classify kind before scaffolding.
-5. Read `docs/standards-routing.md` and `docs/uci-message-map.md` after classification.
-6. Emit events using `schemas/common/event-envelope.schema.json` (snake_case) + actor-context.
+2. Read `docs/MMA-001-principles.md` (mandatory rules) and `docs/MMA-002-mission-thread-architecture.md`.
+3. Use `services/` as the copyable reference (not `reference-service/`).
+4. Read `docs/component-taxonomy.md` / `docs/standards-routing.md` when classifying sensor / platform / Isolator work.
+5. Emit events using `schemas/common/event-envelope.schema.json` + actor-context; dispatcher schema enforcement is on by default.
+6. Run `PYTHONPATH=services/assignment-service/src:services/task-service/src:services/platform-service/src:. python3 -m pytest tests/conformance debrief/test_reconstruct.py -q`.
 7. Use the AI Skill in `skills/` (10-step workflow) when generating new services.
 
 ## License

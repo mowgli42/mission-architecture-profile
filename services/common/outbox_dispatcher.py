@@ -118,16 +118,22 @@ class OutboxDispatcher:
     def ensure_dispatch_columns(self) -> None:
         with self._connect() as conn:
             cols = {row["name"] for row in conn.execute("PRAGMA table_info(outbox);").fetchall()}
-            if "status" not in cols:
-                conn.execute("ALTER TABLE outbox ADD COLUMN status TEXT NOT NULL DEFAULT 'pending';")
-            if "published_at" not in cols:
-                conn.execute("ALTER TABLE outbox ADD COLUMN published_at TEXT;")
-            if "attempts" not in cols:
-                conn.execute("ALTER TABLE outbox ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0;")
-            if "last_error" not in cols:
-                conn.execute("ALTER TABLE outbox ADD COLUMN last_error TEXT;")
-            if "dead_lettered_at" not in cols:
-                conn.execute("ALTER TABLE outbox ADD COLUMN dead_lettered_at TEXT;")
+            alterations = [
+                ("status", "ALTER TABLE outbox ADD COLUMN status TEXT NOT NULL DEFAULT 'pending';"),
+                ("published_at", "ALTER TABLE outbox ADD COLUMN published_at TEXT;"),
+                ("attempts", "ALTER TABLE outbox ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0;"),
+                ("last_error", "ALTER TABLE outbox ADD COLUMN last_error TEXT;"),
+                ("dead_lettered_at", "ALTER TABLE outbox ADD COLUMN dead_lettered_at TEXT;"),
+            ]
+            for column, ddl in alterations:
+                if column in cols:
+                    continue
+                try:
+                    conn.execute(ddl)
+                except sqlite3.OperationalError as exc:
+                    # Concurrent dispatchers may race on the same schema migration.
+                    if "duplicate column" not in str(exc).lower():
+                        raise
 
     def fetch_pending(self, conn: sqlite3.Connection) -> list[OutboxRow]:
         cursor = conn.execute(

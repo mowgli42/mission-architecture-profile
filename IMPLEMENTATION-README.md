@@ -1,9 +1,36 @@
 # MAP Reference Implementation Artifacts
 
-This contribution adds two Python 3.12/FastAPI reference services, a read-only MCP server, conformance tests, pure debrief reconstruction functions, an expanded AI Skill, and OpenSpec lifecycle/observability scenarios.
+Canonical code lives under `services/` (not `reference-service/`).
 
-Install dependencies with `pip install -r requirements.txt`. Run all tests with `pytest services/assignment-service/tests services/task-service/tests tests/conformance debrief/test_reconstruct.py`.
+This repository includes:
 
-Run the MCP server with `python mcp/server.py` after installing requirements. It reads repository specifications and caller-supplied event data only; it does not connect to mission data.
+- Python 3.12 / FastAPI reference services: assignment, task, and platform
+- Shared outbox dispatcher with schema validation and dead-letter handling
+- Read-only MCP server (`mcp/server.py`) for architecture discovery
+- Conformance tests under `tests/conformance/`
+- Pure debrief reconstruction under `debrief/`
+- AI Skill under `skills/`
+- OpenSpec scenarios under `openspec/`
 
-The service reference adapters use SQLite. The state row and outbox event are written in one database transaction. A separate transport publisher is intentionally not implemented in this reference skeleton.
+## Install and test
+
+```bash
+pip install -r requirements.txt
+PYTHONPATH=services/assignment-service/src:services/task-service/src:services/platform-service/src:. \
+  python3 -m pytest debrief/test_reconstruct.py tests/conformance -q
+```
+
+## Services
+
+Adapters use SQLite. The authoritative state row and outbox event are written in one database transaction. `OutboxDispatcher` publishes asynchronously to a JSONL sink (reference transport).
+
+Schema enforcement is enabled by default on service apps. Tests may pass `enforce_schema=False` only when deliberately testing failure paths.
+
+## MCP
+
+```bash
+PYTHONPATH=services/assignment-service/src:services/task-service/src:services/platform-service/src:. \
+  python mcp/server.py
+```
+
+The MCP server reads repository specifications and caller-supplied event data only; it does not connect to live mission stores.

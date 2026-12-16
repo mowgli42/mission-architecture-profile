@@ -99,3 +99,70 @@ def test_version_gap_marks_incomplete() -> None:
     report = reconstruct_from_events([e1, e3])
     assert report.evidence.incomplete is True
     assert report.evidence.version_gaps
+
+
+def test_missing_initial_versions_marked_incomplete() -> None:
+    e3 = _event(
+        entity_id="t1",
+        from_state="CREATED",
+        to_state="ASSIGNED",
+        occurred_at="2026-12-16T10:00:02+00:00",
+        version=3,
+    )
+    report = reconstruct_from_events([e3])
+    assert report.evidence.incomplete is True
+    assert any("begins at version 3" in gap for gap in report.evidence.version_gaps)
+
+
+def test_as_of_recomputes_version_gaps_on_slice() -> None:
+    e1 = _event(
+        entity_id="t1",
+        from_state="NONE",
+        to_state="CREATED",
+        occurred_at="2026-12-16T10:00:00+00:00",
+        version=1,
+    )
+    e2 = _event(
+        entity_id="t1",
+        from_state="CREATED",
+        to_state="ASSIGNED",
+        occurred_at="2026-12-16T10:00:05+00:00",
+        version=2,
+    )
+    e4 = _event(
+        entity_id="t1",
+        from_state="ASSIGNED",
+        to_state="ACCEPTED",
+        occurred_at="2026-12-16T10:00:10+00:00",
+        version=4,
+    )
+    full = reconstruct_from_events([e1, e2, e4])
+    assert full.evidence.version_gaps
+
+    as_of = reconstruct_from_events([e1, e2, e4], as_of="2026-12-16T10:00:06+00:00")
+    assert as_of.reconstructed_entities["Task:t1"].current_state == "ASSIGNED"
+    assert as_of.evidence.version_gaps == ()
+
+
+def test_external_causation_separated_from_event_links() -> None:
+    cmd_id = str(uuid.uuid4())
+    e1 = _event(
+        entity_id="t1",
+        from_state="NONE",
+        to_state="CREATED",
+        occurred_at="2026-12-16T10:00:00+00:00",
+        version=1,
+        causation_id=cmd_id,
+    )
+    e2 = _event(
+        entity_id="t1",
+        from_state="CREATED",
+        to_state="ASSIGNED",
+        occurred_at="2026-12-16T10:00:01+00:00",
+        version=2,
+        causation_id=e1["event_id"],
+    )
+    report = reconstruct_from_events([e1, e2])
+    assert (e1["event_id"], e2["event_id"]) in report.causal_links
+    assert (cmd_id, e1["event_id"]) in report.external_causation_refs
+    assert any("not guaranteed causal order" in n for n in report.evidence.notes)

@@ -1,33 +1,28 @@
-# Platform Service (Scaffolded Example)
-
-This is a minimal third service created to demonstrate that MAP scaffolding
-produces a conformant service without inventing architecture.
+# Platform Service
 
 ## Responsibility
-Owns platform availability and status. Authoritative for platform state.
+Owns platform availability and status. Authoritative for platform state. Does not modify task or assignment authoritative data.
 
 ## Authoritative data
 `platform_id`, current state, version.
 
 ## Commands
-`TransitionPlatform` — validated against the state machine, written atomically
-with a state-transition event.
+`CreatePlatform`, `TransitionPlatform` — validate expected version and state transition; persist state and outbox event atomically.
+
+## Queries
+`get_platform`
+
+## Events
+`StateTransitioned` conforming to `schemas/events/state-transition-event.schema.json`.
 
 ## State machine
-```
+Initial state: `AVAILABLE`.
+
+```text
 AVAILABLE -> ASSIGNED, UNAVAILABLE
 ASSIGNED -> AVAILABLE, UNAVAILABLE
 UNAVAILABLE -> AVAILABLE
 ```
 
-## Events
-`PlatformStateChanged` conforming to the shared state-transition-event schema.
-
-## Observability
-Exposes the standard health, readiness, and `/health/outbox` endpoints when
-wired with `attach_outbox_dispatcher`.
-
-## Notes
-This service exists primarily so the three-service meta-test can prove
-cross-service reconstruction. A full implementation would follow the same
-anatomy as assignment-service and task-service.
+## Persistence and recovery
+SQLite transaction updates the authoritative row and inserts the event into `outbox`. Dispatcher publishes with schema enforcement enabled by default.

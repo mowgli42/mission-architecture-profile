@@ -1,25 +1,19 @@
-# Reference Service Implementation
+# Reference Service (redirect)
 
-Opinionated reference implementation of a MAP-conformant mission management service.
+The canonical MAP reference implementations live under `services/`:
 
-## Intended Stack
-- Python 3.12+
-- FastAPI for the service boundary
-- In-memory or SQLite event store for the reference (production can swap the store)
-- Pure projection functions for state reconstruction
-
-## Structure (planned)
-```
-reference-service/
-├── app/
-│   ├── main.py
-│   ├── commands/
-│   ├── events/
-│   ├── projections/
-│   └── store.py
-├── tests/
-└── pyproject.toml
+```text
+services/
+  common/                 # outbox dispatcher, identity, schema validation, state machines
+  assignment-service/     # create + transition + versioned state + outbox
+  task-service/           # create + transition + versioned state + outbox
+  platform-service/       # platform availability create + transition
 ```
 
-## Status
-Stub. Implementation will follow the OpenSpec scenarios and JSON Schemas.
+Do not add a parallel `reference-service/app/` tree. Extend the services above (or add a sibling under `services/`) using the same anatomy.
+
+See also:
+
+- `IMPLEMENTATION-README.md`
+- `services/README.md`
+- `docs/MMA-001-principles.md` / `docs/MMA-002-mission-thread-architecture.md`
