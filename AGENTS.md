@@ -19,6 +19,7 @@ Shared health pack lives in `.cursor/skills/` and `.cursor/rules/` — follow th
 - Do not invent service routes or event schemas that are not in `schemas/` or OpenSpec. Update contracts first.
 - Do not rewrite OpenSpec / Gherkin-style scenarios to match a hoped-for future. Update them only when code already changed.
 - Do not drop correlation IDs or event journaling on state transitions.
+- MCP (`mcp/`, `docs/mcp-server.md`): read-only Phase A only. Keep `mcp/` free of `__init__.py` (it would shadow the `mcp` SDK); put code in `map_mcp/`. Never copy `TRANSITIONS` tables, serve arbitrary file paths, or set `X-Verified-Actor-*` headers.
 
 ## Verify by change type
 
@@ -27,6 +28,7 @@ Shared health pack lives in `.cursor/skills/` and `.cursor/rules/` — follow th
 | API / FastAPI | `pytest tests/` + curl of touched command/query route |
 | Spec / schema | matching OpenSpec scenario still true + JSON Schema validates |
 | Debrief / reconstruction | run debrief/reconstruct.py on sample journal |
+| MCP server | `pytest tests/mcp_server` + `python mcp/server.py` from repo root with `PYTHONPATH` unset; matching scenario in `openspec/specs/mcp-server/spec.md` |
 | Secrets / TLS | `bash scripts/scan-secrets.sh .` passes (once present) |
 
 ## Source of truth

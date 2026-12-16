@@ -35,6 +35,7 @@ Agents that only see MAP’s flat service list often invent the wrong boundary:
 | **UCI Gateway Capability** | Schema capability: message processor / product disseminator (`GatewayCapability`, `GatewayCommand`, `GatewayActivity`, …) | The Isolator *architecture element* |
 | **MAP** | How to implement a capability so it is owned, stateful, auditable, reconstructable | A wire protocol or Mission Package UoR catalog |
 | **Operator gateway** (`docs/spiffe-identity.md`) | MAP identity/auth ingress for humans and AI agents | Isolator; UCI Gateway Capability |
+| **MAP MCP server** (`docs/mcp-server.md`) | Agent-facing, read-only adapter surface over MAP contracts (specs, schemas, state models, pure validation). Owns no mission truth; not a fifth component kind | Isolator; UCI Gateway Capability; operator-gateway; any domain service |
 
 House vocabulary: write **MAP** when meaning this profile. Do not treat MAP and OMS as synonyms.
 
