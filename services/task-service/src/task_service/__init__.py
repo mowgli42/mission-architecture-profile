@@ -1,0 +1,1 @@
+"""MAP Task Service."""

@@ -13,10 +13,10 @@ from fastapi.testclient import TestClient
 from debrief.journal import SharedEventJournal
 from debrief.journal_watcher import JournalWatcher
 from debrief.reconstruct import reconstruct_from_journal
-from services.assignment_service.main import create_app as create_assignment_app
+from assignment_service.main import create_app as create_assignment_app
 from services.common.outbox_dispatcher import InMemorySink, JsonlFileSink
 from services.common.policy import ServicePolicy
-from services.task_service.main import create_app as create_task_app
+from task_service.main import create_app as create_task_app
 
 
 def _make_event(*, producer: str, entity_type: str, entity_id: str, to_state: str, occurred_at: str, correlation_id: str, causation_id: str) -> dict[str, Any]:
@@ -88,6 +88,7 @@ def test_assignment_service_enforces_policy_and_records_verified_actor(tmp_path:
         resp_201 = client.post("/assignments", json=payload, headers={"X-Verified-Actor-Id": "spiffe://prod.mission.example/map/operator-gateway", "X-Verified-Actor-Kind": "service_account"})
         assert resp_201.status_code == 201
         body = resp_201.json()
+        assert body["status"] == "REQUESTED"
         assert "operator-gateway" in body["actor"]["id"]
 
     with sqlite3.connect(db_path) as conn:
@@ -95,3 +96,5 @@ def test_assignment_service_enforces_policy_and_records_verified_actor(tmp_path:
     assert row is not None
     stored = json.loads(row[0])
     assert "operator-gateway" in stored["actor"]["id"]
+    assert stored["transition"]["to"] == "REQUESTED"
+    assert stored["version"] == 1

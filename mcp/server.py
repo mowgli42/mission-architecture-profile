@@ -44,7 +44,19 @@ def validate_transition(service_name: str, current_state: str, target_state: str
 @mcp.tool()
 def reconstruct_entity(entity_id: str, events_json: str) -> dict:
     """Reconstruct state from caller-supplied event JSON; no database access."""
-    from debrief.reconstruct import reconstruct_entity as reconstruct
-    return reconstruct(json.loads(events_json), entity_id)
+    from debrief.reconstruct import reconstruct_from_events
+
+    report = reconstruct_from_events(json.loads(events_json))
+    entity = next(
+        (e for e in report.reconstructed_entities.values() if e.entity_id == entity_id),
+        None,
+    )
+    return {
+        "entity_id": entity_id,
+        "entity": None if entity is None else entity.__dict__,
+        "evidence": report.evidence.__dict__,
+        "causal_links": report.causal_links,
+        "external_causation_refs": report.external_causation_refs,
+    }
 
 if __name__ == "__main__": mcp.run()

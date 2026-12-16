@@ -1,72 +1,36 @@
 # Normative Architecture Specification — Mission Architecture Profile (MAP)
 
+> **Superseded for normative rules.**  
+> This document is retained for historical context only.  
+> Authoritative guidance is:
+>
+> - `docs/MMA-001-principles.md` — mandatory rules (including Rule 7: authoritative current state **plus** immutable event journal)
+> - `docs/MMA-002-mission-thread-architecture.md` — cross-service mission-thread behavior
+> - `docs/component-taxonomy.md` / `docs/standards-routing.md` — component classification and standards routing
+> - `services/` — canonical reference implementations
+>
+> Do **not** treat the older “events are the single source of truth / state only by replay” wording below as current MAP policy. MMA-001 explicitly permits authoritative current-state storage alongside the journal.
+
 ## 1. Scope and Goals
 MAP specifies the observable behavior, contracts, and data shapes for mission management systems that must support:
 - Mission lifecycle management (planning → execution → closeout)
 - Real-time observability of state changes
 - Full historical reconstruction and debrief
-- Independent auditability without relying on application state
+- Independent auditability without relying solely on opaque application internals
 
-## 2. Core Concepts
+## 2. Core Concepts (historical summary)
 
 ### 2.1 Mission Aggregate
-A Mission is the primary aggregate. Its current state is derived solely by replaying its event stream.
+A Mission is a primary aggregate. **Current MAP posture:** the owning service keeps authoritative current state; the event journal is the authoritative record of recorded historical changes (see MMA-001 Rule 7). Full event-sourcing everywhere is not mandatory.
 
-Key identity: `missionId` (UUID).
+### 2.2 Event Journal
+- Append-only operational history with a common envelope.
+- Used for audit, debrief, and reconstruction — not as a second owner of live domain state.
 
-### 2.2 Event Log
-- Append-only, ordered by sequence number per aggregate.
-- Every event has a stable envelope (see JSON Schema).
-- Events are the single source of truth.
-
-### 2.3 Projections
-- Read models are projections of the event log.
-- Projections may be rebuilt at any time from the log.
-
-### 2.4 Service Contracts
+### 2.3 Service Contracts
 Services expose:
 - Commands (intent to change state)
-- Queries (current projected state)
+- Queries (current authoritative state)
 - Events (what actually happened)
 
-## 3. Mission Lifecycle (Normative)
-The following states and transitions are normative:
-
-```
-Draft → Planned → Approved → Executing → Completed
-                ↓
-             Cancelled
-                ↓
-             Aborted (from Executing)
-```
-
-State transitions MUST be driven by accepted commands that produce corresponding events.
-
-## 4. Observability Requirements
-- Every accepted command that mutates state MUST produce at least one domain event.
-- Events MUST be published to an observable channel (topic, log, or equivalent).
-- Correlation and causation identifiers MUST be present for distributed tracing.
-
-## 5. Auditability and Reconstruction
-- The complete ordered event stream for a mission MUST be sufficient to reconstruct:
-  - Final state
-  - Any intermediate state
-  - The exact sequence of decisions and actions
-- Reconstruction implementations MUST be deterministic given the same event stream.
-
-## 6. Versioning
-- Event schemas follow additive-only evolution for a given event type.
-- Breaking changes require a new event type (e.g., `MissionStarted_v2`).
-- Upcasters MAY be used to normalize older events for new projections.
-
-## 7. Conformance
-An implementation is MAP-conformant if and only if it:
-1. Emits events matching the published JSON Schemas.
-2. Satisfies the OpenSpec scenarios.
-3. Passes the automated conformance test suite.
-4. Can reconstruct mission state solely from its event log.
-
-## 8. Non-Goals
-- Specific technology choices (language, database, message bus) beyond the contracts.
-- UI or operator interface design.
-- Authorization/authentication mechanisms (must be layered on top).
+Prefer MMA-001 / MMA-002 / OpenSpec over this file when they disagree.
