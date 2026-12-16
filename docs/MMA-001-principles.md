@@ -16,9 +16,11 @@ This document establishes the mandatory architectural rules for systems that imp
 
 ## 3. Mandatory Rules
 
-### Rule 1 — Every capability is a service
+### Rule 1 — Every operational capability has a defined architectural owner
 
-Every operational capability MUST be realized as a service with:
+Every operational capability MUST have a clearly defined architectural owner and implementation boundary. The implementation MUST use the appropriate OMS or MAP component type (see `docs/component-taxonomy.md`). A capability MAY be realized as an OMS Service, Subsystem, Adapter, Isolator, or a MAP domain service, depending on its responsibility — not every capability MUST become a new microservice.
+
+Whatever the component kind, the implementation MUST provide:
 
 - A defined responsibility.
 - A clearly identified authoritative data owner.
@@ -26,9 +28,9 @@ Every operational capability MUST be realized as a service with:
 - A documented state model (where stateful).
 - A lifecycle and health model.
 - A structured logging and event interface.
-- A versioned API.
+- A versioned API (or Service Contract for OMS-facing UoRs).
 
-A service MUST NOT directly modify another service’s authoritative data. It MAY request a transition via a command; the owning service decides validity.
+A component MUST NOT directly modify another component’s authoritative data. It MAY request a transition via a command; the owning component decides validity.
 
 **Example service responsibilities** (illustrative):
 
@@ -44,7 +46,7 @@ A service MUST NOT directly modify another service’s authoritative data. It MA
 | Event Service | Mission event history |
 | Debrief Service | Mission reconstruction and analysis |
 
-Not every named capability is the same *kind* of component. Sensor/device interfaces (OMS Subsystem/Adapter), platform domain services (≠ OMS Platform), and **Isolators** (OMS boundary to external elements — not “gateway”, and not UCI Gateway Capability) MUST be classified before implementation — see `docs/component-taxonomy.md`. AMS GRA is an **onboard** mission-system GRA.
+Not every named capability is the same *kind* of component. Sensor/device interfaces (OMS Subsystem/Adapter), platform domain services (≠ OMS Platform), and **Isolators** (OMS boundary to external elements — not “gateway”, and not UCI Gateway Capability) MUST be classified before implementation — see `docs/component-taxonomy.md`. AMS GRA is an **onboard** mission-system GRA. Cross-service mission behavior is defined in `docs/MMA-002-mission-thread-architecture.md`.
 
 ### Rule 2 — Separate commands, queries, events, and state
 
@@ -76,14 +78,15 @@ Business state, execution state, and data freshness state MUST be distinct.
 
 ### Rule 4 — State changes must be auditable
 
-Every state transition MUST create an immutable record containing at minimum:
+Every state transition MUST create an immutable record conforming to `schemas/events/state-transition-event.schema.json`, which extends the canonical envelope in `schemas/common/event-envelope.schema.json`. At minimum:
 
-- `event_id`, `entity_id`, `entity_type`
-- `previous_state`, `new_state`
-- `timestamp`, `actor_id`, `source_service`
-- `reason_code`, `reason_text`
-- `correlation_id`, `causation_id`
-- `version`
+- Envelope: `event_id`, `event_type`, `schema_version`, `occurred_at`, `producer`, `correlation_id`, `actor` (`id` / `kind` / `auth_method`)
+- `entity.type`, `entity.id`
+- `transition.from`, `transition.to` (plus `reason_code` / `reason` when applicable)
+- `causation_id` and `version` when applicable
+- `mission_id` when mission-scoped
+
+Actor shape MUST match `schemas/common/actor-context.schema.json` (aligned with `VerifiedActorContext.to_event_actor()`). Do not invent parallel `actor.type` fields.
 
 State-changing operations MUST persist the state change and corresponding event atomically (transactional outbox or equivalent). A successful state update with a missing history record is a conformance failure.
 
@@ -126,7 +129,9 @@ The system MUST support:
 - Identifying missing, delayed, or out-of-order information.
 - Comparing planned activity against actual activity.
 
-Authoritative current-state storage, an immutable operational event journal, periodic snapshots, and correlated technical logs/telemetry are all permitted and expected. Full event sourcing is not required for every service; it is required where historical reconstruction is a core capability.
+Each service owns its **authoritative current state**. The immutable operational event journal is the authoritative record of **recorded historical changes and decisions**. Historical state is reconstructed from validated events and applicable snapshots. Periodic snapshots and correlated technical logs/telemetry are permitted and expected. Full event sourcing is not required for every service; it is required where historical reconstruction is a core capability.
+
+Reconstruction MUST meet the guarantees in `docs/MMA-002-mission-thread-architecture.md` §10 (deterministic order, dedupe, gap detection, as-of queries, explicit incompleteness).
 
 ## 4. Standard Service Anatomy
 

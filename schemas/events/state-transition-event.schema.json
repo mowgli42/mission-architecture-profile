@@ -2,45 +2,56 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/mowgli42/mission-architecture-profile/schemas/events/state-transition-event.schema.json",
   "title": "StateTransitionEvent",
-  "description": "Mandatory auditable record for every operational state transition (Rule 4)",
+  "description": "Auditable state-transition event. Extends the common envelope with transition details. Aligns with reference-service outbox payloads.",
   "type": "object",
   "required": [
     "event_id",
     "event_type",
-    "entity_id",
-    "entity_type",
-    "previous_state",
-    "new_state",
-    "timestamp",
-    "actor",
-    "source_service",
-    "reason_code",
+    "schema_version",
+    "occurred_at",
+    "producer",
     "correlation_id",
-    "version"
+    "actor",
+    "entity",
+    "transition"
   ],
   "properties": {
     "event_id": { "type": "string", "format": "uuid" },
-    "event_type": { "type": "string", "examples": ["TaskStateChanged", "PlatformStatusChanged"] },
-    "entity_id": { "type": "string" },
-    "entity_type": { "type": "string" },
-    "previous_state": { "type": "string" },
-    "new_state": { "type": "string" },
-    "timestamp": { "type": "string", "format": "date-time" },
-    "actor": {
-      "type": "object",
-      "required": ["type", "id"],
-      "properties": {
-        "type": { "type": "string", "enum": ["operator", "service", "automation", "system"] },
-        "id": { "type": "string" }
-      }
+    "event_type": {
+      "type": "string",
+      "const": "StateTransitioned"
     },
-    "source_service": { "type": "string" },
-    "reason_code": { "type": "string" },
-    "reason_text": { "type": "string" },
+    "schema_version": { "type": "string", "default": "1" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "recorded_at": { "type": "string", "format": "date-time" },
+    "mission_id": { "type": "string" },
+    "producer": { "type": "string" },
+    "actor": { "$ref": "../common/actor-context.schema.json" },
     "correlation_id": { "type": "string" },
     "causation_id": { "type": "string" },
     "version": { "type": "integer", "minimum": 1 },
-    "mission_id": { "type": "string" },
+    "sequence": { "type": "integer", "minimum": 0 },
+    "entity": {
+      "type": "object",
+      "required": ["type", "id"],
+      "properties": {
+        "type": { "type": "string" },
+        "id": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "transition": {
+      "type": "object",
+      "required": ["from", "to"],
+      "properties": {
+        "from": { "type": "string" },
+        "to": { "type": "string" },
+        "reason_code": { "type": "string" },
+        "reason": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "provenance": { "type": "object", "additionalProperties": true },
     "metadata": { "type": "object", "additionalProperties": true }
   },
   "additionalProperties": false

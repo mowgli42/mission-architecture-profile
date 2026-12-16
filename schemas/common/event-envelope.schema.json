@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mowgli42/mission-architecture-profile/schemas/common/event-envelope.schema.json",
+  "title": "CommonEventEnvelope",
+  "description": "Canonical MAP operational-event envelope (snake_case). All domain events MUST share these fields. Domain-specific schemas add payload fields without renaming the envelope.",
+  "type": "object",
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "occurred_at",
+    "producer",
+    "correlation_id",
+    "actor"
+  ],
+  "properties": {
+    "event_id": { "type": "string", "format": "uuid" },
+    "event_type": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable event type name (e.g. StateTransitioned, MissionCreated)"
+    },
+    "schema_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Envelope / event schema version string (e.g. '1')"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the operational fact occurred (UTC)"
+    },
+    "recorded_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the owning service recorded the event (may differ from occurred_at)"
+    },
+    "mission_id": {
+      "type": "string",
+      "description": "Mission aggregate id when the event is mission-scoped"
+    },
+    "entity": {
+      "type": "object",
+      "required": ["type", "id"],
+      "properties": {
+        "type": { "type": "string", "minLength": 1 },
+        "id": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "producer": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Owning / emitting service name (source_service)"
+    },
+    "actor": { "$ref": "../common/actor-context.schema.json" },
+    "correlation_id": { "type": "string", "minLength": 1 },
+    "causation_id": { "type": "string" },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Monotonic entity/aggregate version when applicable"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Optional monotonic sequence within a mission or journal partition"
+    },
+    "provenance": {
+      "type": "object",
+      "description": "Optional provenance for observations/assessments (kind of fact)",
+      "properties": {
+        "fact_kind": {
+          "type": "string",
+          "enum": [
+            "original_observation",
+            "derived_interpretation",
+            "updated_assessment",
+            "human_approved_determination",
+            "ai_recommendation",
+            "system_executed_action",
+            "verified_outcome"
+          ]
+        },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "notes": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "metadata": { "type": "object", "additionalProperties": true }
+  },
+  "additionalProperties": true
+}

@@ -49,10 +49,16 @@ def _valid_event(
     return {
         "event_id": str(uuid.uuid4()),
         "event_type": "StateTransitioned",
+        "schema_version": "1",
         "occurred_at": occurred_at,
         "producer": producer,
         "correlation_id": correlation_id,
         "causation_id": causation_id,
+        "actor": {
+            "id": "spiffe://test/map/operator-gateway",
+            "kind": "service_account",
+            "auth_method": "test",
+        },
         "entity": {"type": entity_type, "id": entity_id},
         "transition": {"from": from_state, "to": to_state, "reason": "command_executed"},
     }
