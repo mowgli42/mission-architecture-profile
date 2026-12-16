@@ -36,7 +36,7 @@ The MCP server is an **agent-facing adapter surface**: read-mostly presentation 
 - Authoritative data owned: none. NEVER owned: Mission/Task/Assignment/Platform state, journal, outbox, actor identity, policy
 - Upstream trust boundary: A: local stdio (developer trust). B/C: MCP client over stdio; service calls via trusted ingress
 - Downstream consumers: AI coding agents / MCP clients
-- Correlation: A none. B local mcp_request_id (P4 pending). C explicit correlation_id + causation_id on every command
+- Correlation: A none. B `X-Correlation-ID` header per read (D2). C explicit correlation_id + causation_id on every command
 - Distinct from: Isolator, UCI Gateway Capability, operator-gateway
 ```
 
@@ -110,7 +110,7 @@ Missing file → `CONTRACT_FILE_MISSING`. Q9: `standards-routing` and `uci-messa
 | Mode | Rule |
 |---|---|
 | **A, stdio** | Developer trust; no identity claims; no authorization decisions. MUST NOT fabricate an actor. |
-| **B** | Reads go to a configured service base URL. In *loopback* mode (local reference services) there is no identity; service GETs are unauthenticated today (F5). In *gateway* mode the MCP connects to the trusted ingress, which authenticates the MCP as its own principal and injects `VerifiedActorContext`. The MCP sends **no identity headers**. The principal is a **read-only** principal, not the `"*"` operator-gateway grant (Q4, DECISION FOR TOBY; P2, P6). |
+| **B** | Reads go to a configured service base URL. In *loopback* mode (local reference services) there is no identity; service GETs are unauthenticated today (F5). In *gateway* mode the MCP connects to the trusted ingress, which authenticates the MCP as its own principal and injects `VerifiedActorContext`. The MCP sends **no identity headers**. The principal is a **read-only** principal, not the `"*"` operator-gateway grant (D1: `spiffe://prod.mission.example/map/mcp-reader`; P2). |
 | **C (gated)** | Same ingress path with a **separate `ai_agent` principal**; services authorize by **named command operations** (P6), and the owning service decides state validity. The MCP's own env allow-list is a local safety filter, not authorization. |
 | **Header forging** | MUST NOT set or forward `X-Verified-Actor-Id`/`-Kind`; enforced by a client wrapper and a grep test. |
 | **Actor provenance (Rule D)** | Actor on events comes from the verified peer/gateway principal, never tool arguments or bodies. No tool accepts `actor`. |
@@ -121,7 +121,7 @@ Missing file → `CONTRACT_FILE_MISSING`. Q9: `standards-routing` and `uci-messa
 | Phase | Behavior |
 |---|---|
 | A | No events; none. |
-| B | MCP generates `mcp_request_id` (uuid4) per call, logs it to stderr and returns it in `read.mcp_request_id`. It is **not** sent upstream, because no correlation header/param exists for queries (F5, P4). |
+| B | Every live read sends `X-Correlation-ID` (D2). The MCP reuses the caller's `correlation_id` argument if given, else generates a uuid4. It is logged to stderr and returned in `read.correlation_id`; services echo it on the response (P4). |
 | C | Every command sends `correlation_id` and `causation_id` in the body (fields that exist today). Services default these to random UUIDs when omitted (F7), which breaks the causal chain, so the MCP always sends explicit values. Executing (`dry_run=false`) requires an explicit `causation_id` and never fabricates one. |
 
 ## 8. Error handling (Phase A; B/C add codes in §14.4, §15.4)
@@ -192,14 +192,14 @@ Missing file → `CONTRACT_FILE_MISSING`. Q9: `standards-routing` and `uci-messa
 | Q1 | Vocabulary entry only. | RECOMMENDED |
 | Q2 | No authoritative mapping; keep `service_name` explicit; any future inference via `producer`. | RECOMMENDED |
 | Q3 | Defer ownership registry (schema first). | RECOMMENDED |
-| Q4 | Dedicated read-only principal via ingress for B; separate `ai_agent` principal with named ops for C. | **DECISION FOR TOBY** |
-| Q5 | Read set = 4 GETs. Local `mcp_request_id`; upstream correlation needs P4. | SETTLED / DECISION FOR TOBY (header) |
+| Q4 | B: `spiffe://prod.mission.example/map/mcp-reader` (read ops only). C: `spiffe://prod.mission.example/map/mcp-agent` (`ai_agent`, named transition ops). | **DECIDED (D1)** |
+| Q5 | Read set = 4 GETs. `X-Correlation-ID` header, reused or generated per call, echoed by services. | **DECIDED (D2)** |
 | Q6 | No mission-event validator now; shape-only later if wanted, no event-type allow-list. | RECOMMENDED |
 | Q7 | `StateTransitioned`. | SETTLED-FROM-EVIDENCE |
 | Q8 | Leave off; #18 owns. | RECOMMENDED |
 | Q9 | Serve stable docs; mark routing/UCI docs "subject to #12". | RECOMMENDED |
 
-**Decisions for Toby** (full list in the settlement doc §6): (1) MCP read and `ai_agent` principals / ingress vs own ID (Q4, P6); (2) query-correlation header or local-only (P4); (3) owner of `command_id` and approval linkage (P5, P7); (4) Phase C v1 = transitions only.
+**Decisions recorded** (settlement doc §6, Toby 2026-12-16): D1 dedicated read-only identity for B, separate AI-agent identity for C; D2 `X-Correlation-ID` on reads; D3 `command_id` is a machine-generated idempotency key deduped by services; D4 Phase C v1 = transitions only. Still open: P7 approval linkage (#9).
 
 ## 14. Phase B design — live reads
 
@@ -257,7 +257,7 @@ Registered only when `MAP_MCP_COMMANDS_ENABLED=true` **and** Phase B is configur
 `request → local filter (MAP_MCP_COMMAND_ALLOW "service:to_state") → advisory preflight → ingress (MCP's ai_agent principal) → service policy named op (P6) → service state machine + expected_version`. Only the last two authorize. A local-filter pass is never reported as authorization.
 
 ### 15.3 Idempotency, conflicts, retries
-- `command_id` (caller-supplied or MCP-generated uuid4, always returned) is sent once P5 exists. Replays then return the original result.
+- `command_id` (D3) is a uuid4 idempotency key: caller-supplied or MCP-generated, never typed by a person, always returned. It is sent once P5 exists; the service then returns the original result on replay.
 - `expected_version` is **required** (no default, no "force"). Optimistic concurrency is enforced by the service.
 - **Never auto-retry a POST.** Timeout/connection loss after send → `OUTCOME_UNKNOWN`, with instruction to `get_*` and compare `version` and `status`. A retry of an applied transition without P5 returns 409.
 - Stale preflight (`expected_version` ≠ current) → `CONFLICT_VERSION` with no POST.

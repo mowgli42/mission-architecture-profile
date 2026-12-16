@@ -1,7 +1,7 @@
 # MCP Server — Phase B Build Spec (live reads)
 
 **Target**: Python 3.13, `mcp` SDK 1.x, `httpx`. Builds on `docs/mcp-build-spec.md` (Phase A). Design: `docs/mcp-server.md` §14. Settlement: `docs/mcp-spec-settlement.md`.
-**Do not** edit `services/**`, `schemas/**`, `debrief/**`, `policies/**`. Do not add routes, headers or event types. Do not copy `TRANSITIONS`. Keep `mcp/` free of `__init__.py`.
+**Do not** edit `services/**` (except the P4 `X-Correlation-ID` echo middleware in `services/common/fastapi_integration.py`), `schemas/**`, `debrief/**`, `policies/**`. Do not add routes or event types. The only new header is `X-Correlation-ID` (D2). Do not copy `TRANSITIONS`. Keep `mcp/` free of `__init__.py`.
 
 ## 0. Prerequisites
 
@@ -10,7 +10,7 @@
 | — | `httpx` is already in `requirements.txt` (`httpx>=0.27,<1`) | build |
 | — | Phase A merged (yes) | build |
 | B-local | None else. Build against loopback reference services. | — |
-| B1–B4 | Production mode: Q4 decision + policy principal (P6), P1, P2, P4 decision (settlement §5) | **production use only** |
+| B1–B4 | Production mode: `spiffe://prod.mission.example/map/mcp-reader` in policies (D1), P1 policy fix, P2 named read ops on GET routes, P4 header echo (settlement §5) | **production use only** |
 
 Until B1–B4 close, docs and README must label `gateway` mode "not production-ready: service GET routes are unauthenticated and `policy.py` shadows `*`".
 
@@ -56,11 +56,11 @@ class UpstreamClient:
 
 - `clients` injection is for tests: one `httpx.Client` per service (a `TestClient` or a `MockTransport` client), with relative paths. Real clients are built from `cfg` with `follow_redirects=False`, `trust_env=False`, timeouts above, and optional `verify`/`cert`.
 - Only method `GET`. A wrapper-level assert raises `INTERNAL_ERROR` on any other method.
-- Headers sent: `Accept: application/json`, `User-Agent: map-mcp/phase-b`. Any header name starting `x-verified-actor` (case-insensitive) raises. No `Authorization`.
+- Headers sent: `Accept: application/json`, `User-Agent: map-mcp/phase-b`, `X-Correlation-ID: <correlation_id>` (D2). Any header name starting `x-verified-actor` (case-insensitive) raises. No `Authorization`.
 - Fixed templates (`ROUTES`): `assignment:get` → `/assignments/{assignment_id}`; `assignment:list` → `/assignments`; `task:get` → `/tasks/{task_id}`; `platform:get` → `/platforms/{platform_id}`. Path args are `quote(v, safe="")`.
 - Body read is capped at `MAX_RESPONSE_BYTES` (stream and abort) → `RESPONSE_TOO_LARGE`.
 - Retry: GET only, **one** retry on connect error or 502/503/504, 0.2 s delay. Otherwise none.
-- `read_meta = {"upstream":"<service>-service","route":"GET <template>","retrieved_at":<UTC iso>,"mcp_request_id":<uuid4>,"consistency":"point_in_time_read"}`. Log `mcp_request_id`, service, route, status to stderr. Never log bodies.
+- `read_meta = {"upstream":"<service>-service","route":"GET <template>","retrieved_at":<UTC iso>,"mcp_request_id":<uuid4>,"correlation_id":<sent value>,"correlation_echoed":<bool: response header equals sent value>,"consistency":"point_in_time_read"}`. Log `mcp_request_id`, service, route, status to stderr. Never log bodies.
 
 ## 4. Limits (`limits.py` additions)
 
@@ -99,6 +99,7 @@ Never mapped by parsing `detail` strings.
 | 17 | `get_live_config() -> dict` | `{"ok":True,"mode":…,"services":{"assignment":{"configured":bool,"host":str\|None},…},"limits":{…}}` |
 
 Rules:
+- Tools #12–#16 take an optional final parameter `correlation_id: str | None = None`. If given it must be 1..128 chars of `[A-Za-z0-9._:-]` (else `INVALID_INPUT`) and is sent as-is; if omitted a uuid4 is generated per call (D2).
 - IDs validated by `check_id` (1..128, no control chars) → `INVALID_INPUT`.
 - Upstream record shape check: object with `<entity>_id` equal to the requested id, `status` (str), `version` (int); extra fields passed through untouched. The upstream field is `status` (not `state`); `preflight_transition` uses `record["status"]` as the current state. `list` checks each item is an object with `status` and `version`.
 - `GET /assignments` responds `{"assignments": [...]}`; `records` is that array. Each item has `assignment_id`, `task_id`, `asset_id`, `status`, `version`, `updated_at`.

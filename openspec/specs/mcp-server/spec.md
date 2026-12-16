@@ -166,6 +166,19 @@ The server SHALL use only the GET method and SHALL NOT send identity headers.
 - **THEN** the request method is GET
 - **AND** no header begins with `X-Verified-Actor`
 
+### Requirement: Reads carry a correlation id
+Every live read SHALL send an `X-Correlation-ID` header and return it in `read.correlation_id`.
+
+#### Scenario: Generated correlation id
+- **WHEN** `get_task` is called without `correlation_id`
+- **THEN** the request carries an `X-Correlation-ID` that is a new UUID
+- **AND** `read.correlation_id` equals it
+
+#### Scenario: Caller correlation id reused
+- **WHEN** `get_task` is called with `correlation_id` `corr-123`
+- **THEN** the request carries `X-Correlation-ID: corr-123`
+- **AND** the service response echoes `X-Correlation-ID: corr-123`
+
 ### Requirement: Preflight is advisory
 `preflight_transition` SHALL check a target state against the live version and the service `TRANSITIONS` and SHALL NOT change state.
 
@@ -225,7 +238,7 @@ The server SHALL request transitions and the owning service SHALL decide authori
 - **THEN** error code is `CONFLICT_VERSION` and no POST is made
 
 ### Requirement: Idempotency and unknown outcome
-Commands SHALL carry `command_id`, and the server SHALL NOT retry a POST.
+Commands SHALL carry a machine-generated `command_id` idempotency key (D3), and the server SHALL NOT retry a POST.
 
 #### Scenario: Timeout after send
 - **GIVEN** the POST times out
