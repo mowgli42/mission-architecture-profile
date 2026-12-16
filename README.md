@@ -36,6 +36,7 @@ The objective is not merely interoperability. It is to make the system understan
 | Deliverable | Location | Status |
 |-------------|----------|--------|
 | Normative architecture specification (MMA-001+) | `docs/` | In progress |
+| Component taxonomy (sensor / platform / gateway) + AI templates | `docs/component-taxonomy.md` | Draft |
 | OpenSpec requirements using Gherkin scenarios | `openspec/` | Initial |
 | JSON Schema definitions for service contracts and events | `schemas/` | Initial |
 | Reference service implementation | `reference-service/` | Stub |
@@ -47,9 +48,10 @@ The objective is not merely interoperability. It is to make the system understan
 ## Quick Start
 
 1. Read `docs/MMA-001-principles.md` (mandatory rules).
-2. Review service responsibilities and the standard service anatomy.
-3. Validate events against the schemas in `schemas/`.
-4. Use the AI Skill in `skills/` when generating new services.
+2. Read `docs/component-taxonomy.md` if the capability touches sensors, platforms, or external systems — classify kind before scaffolding.
+3. Review service responsibilities and the standard service anatomy.
+4. Validate events against the schemas in `schemas/`.
+5. Use the AI Skill in `skills/` when generating new services.
 
 ## License
 MIT

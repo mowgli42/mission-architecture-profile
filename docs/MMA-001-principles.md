@@ -44,6 +44,8 @@ A service MUST NOT directly modify another service’s authoritative data. It MA
 | Event Service | Mission event history |
 | Debrief Service | Mission reconstruction and analysis |
 
+Not every named capability is the same *kind* of component. Sensor/device interfaces, platform domain services, and system gateways (bridges to other platforms or AMS GRA / OMS peers) MUST be classified before implementation — see `docs/component-taxonomy.md`.
+
 ### Rule 2 — Separate commands, queries, events, and state
 
 | Concept | Purpose | Example |
