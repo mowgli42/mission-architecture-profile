@@ -1,7 +1,7 @@
 # MCP Server
 
 ## Overview
-Phase A behavior of the MAP MCP server: read-only contract discovery and pure validation over caller-supplied payloads (issue #13). No network, no live stores, no commands.
+Behavior of the MAP MCP server (issue #13). Phase A: read-only contract discovery and pure validation over caller-supplied payloads. Phase B: read-only live queries. Phase C: transition requests, **GATED** (see `docs/mcp-spec-settlement.md` §5). Design: `docs/mcp-server.md`.
 
 ## ADDED Requirements
 
@@ -100,8 +100,160 @@ The server SHALL serve only allow-listed `map://` resources and never arbitrary 
 - **THEN** the content is the JSON of `schemas/common/actor-context.schema.json`
 
 ### Requirement: Read-only and no identity claims
-The server SHALL NOT write files, open network connections, query live stores, issue commands, or set `X-Verified-Actor-*` headers.
+The server SHALL NOT write files, issue commands, query live stores directly, or set `X-Verified-Actor-*` headers. In Phase A it SHALL NOT open network connections.
 
 #### Scenario: Tool surface
 - **WHEN** a client lists tools
-- **THEN** none accepts an `actor` argument or performs a state-changing command
+- **THEN** none accepts an `actor` argument or performs a state-changing command unless the Phase C gate is satisfied and commands are enabled
+
+## Phase B — live reads
+
+### Requirement: Live tools are opt-in
+The server SHALL register live-read tools only when `MAP_MCP_LIVE_MODE` is `loopback` or `gateway`.
+
+#### Scenario: Default tool list
+- **GIVEN** `MAP_MCP_LIVE_MODE` is unset
+- **WHEN** a client lists tools
+- **THEN** the list equals the Phase A tools
+
+#### Scenario: Loopback host enforced
+- **GIVEN** `MAP_MCP_LIVE_MODE` is `loopback` and a service URL has a non-loopback host
+- **WHEN** the server starts
+- **THEN** a configuration error is written to stderr and live tools are not registered
+
+### Requirement: Reads use only existing GET routes
+The server SHALL read live state only through `GET /assignments/{assignment_id}`, `GET /assignments`, `GET /tasks/{task_id}` and `GET /platforms/{platform_id}`.
+
+#### Scenario: Fetch an existing task
+- **GIVEN** a task `t-1` exists in the task service
+- **WHEN** `get_task` is called with `t-1`
+- **THEN** `ok` is true and `record` equals the service's response
+- **AND** `read.consistency` is `point_in_time_read` and `read.mcp_request_id` is present
+
+#### Scenario: Path-unsafe identifier
+- **WHEN** `get_task` is called with `../x`
+- **THEN** the request path uses the percent-encoded identifier
+- **AND** no other route is requested
+
+#### Scenario: Unknown entity
+- **GIVEN** the service answers 404
+- **WHEN** `get_platform` is called
+- **THEN** error code is `NOT_FOUND`
+
+### Requirement: Upstream failures are mapped, not echoed
+The server SHALL map upstream failures to structured codes without echoing upstream bodies or headers.
+
+#### Scenario: Forbidden
+- **GIVEN** the service answers 403
+- **WHEN** a live read is made
+- **THEN** error code is `UPSTREAM_FORBIDDEN` and `details` has no upstream body
+
+#### Scenario: Timeout
+- **GIVEN** the service does not answer within the read timeout
+- **WHEN** a live read is made
+- **THEN** error code is `UPSTREAM_TIMEOUT`
+
+#### Scenario: Oversized response
+- **GIVEN** the response body exceeds 1 MiB
+- **WHEN** a live read is made
+- **THEN** error code is `RESPONSE_TOO_LARGE`
+
+### Requirement: Live reads are read-only and carry no identity
+The server SHALL use only the GET method and SHALL NOT send identity headers.
+
+#### Scenario: No identity headers
+- **WHEN** any live tool calls a service
+- **THEN** the request method is GET
+- **AND** no header begins with `X-Verified-Actor`
+
+### Requirement: Preflight is advisory
+`preflight_transition` SHALL check a target state against the live version and the service `TRANSITIONS` and SHALL NOT change state.
+
+#### Scenario: Preflight
+- **GIVEN** a task in `PLANNED` at version 1
+- **WHEN** `preflight_transition` is called with `task`, its id and `ASSIGNED`
+- **THEN** `valid` is true, `current_version` is 1 and `advisory` is true
+- **AND** no POST is made
+
+### Requirement: Lists are bounded
+The server SHALL cap list results.
+
+#### Scenario: Truncation
+- **GIVEN** the service returns more assignments than `limit`
+- **WHEN** `list_assignments` is called
+- **THEN** `count` equals `limit` and `truncated` is true
+
+## Phase C — commands (GATED)
+
+> Phase C requirements are **not in force** and no code SHALL implement them until every gate G1–G10 in `docs/mcp-spec-settlement.md` §5 is satisfied.
+
+### Requirement: Commands are disabled by default
+The server SHALL NOT register `request_transition` unless `MAP_MCP_COMMANDS_ENABLED` is `true`, live mode is on, and the allow-list is non-empty.
+
+#### Scenario: Disabled
+- **GIVEN** `MAP_MCP_COMMANDS_ENABLED` is unset
+- **WHEN** a client lists tools
+- **THEN** `request_transition` is absent
+
+### Requirement: Dry-run by default
+`request_transition` SHALL default to `dry_run` true and SHALL NOT POST in dry-run.
+
+#### Scenario: Dry-run
+- **WHEN** `request_transition` is called without `dry_run`
+- **THEN** `executed` is false and no POST is made
+
+### Requirement: Owning service decides
+The server SHALL request transitions and the owning service SHALL decide authorization, validity and version.
+
+#### Scenario: Rejected by the service
+- **GIVEN** the service answers 422 with a string detail
+- **WHEN** `request_transition` executes
+- **THEN** error code is `TRANSITION_REJECTED`
+- **AND** the result never says "approved"
+
+#### Scenario: Local allow-list miss
+- **GIVEN** `task:BLOCKED` is not allow-listed
+- **WHEN** `request_transition` targets `BLOCKED` on a task
+- **THEN** error code is `COMMAND_NOT_PERMITTED` and no network call is made
+
+### Requirement: Optimistic concurrency required
+`expected_version` SHALL be required and conflicts surfaced.
+
+#### Scenario: Stale version
+- **GIVEN** the entity version differs from `expected_version`
+- **WHEN** `request_transition` executes
+- **THEN** error code is `CONFLICT_VERSION` and no POST is made
+
+### Requirement: Idempotency and unknown outcome
+Commands SHALL carry `command_id`, and the server SHALL NOT retry a POST.
+
+#### Scenario: Timeout after send
+- **GIVEN** the POST times out
+- **WHEN** `request_transition` executes
+- **THEN** error code is `OUTCOME_UNKNOWN` with the `command_id`
+- **AND** exactly one POST was attempted
+
+#### Scenario: Replay
+- **GIVEN** a transition was applied with `command_id` X
+- **WHEN** the same `command_id` is sent again
+- **THEN** the original result is returned and no second event exists
+
+### Requirement: Explicit causal chain
+Executing SHALL require an explicit `causation_id`.
+
+#### Scenario: Missing causation
+- **WHEN** `request_transition` is called with `dry_run` false and no `causation_id`
+- **THEN** error code is `INVALID_INPUT`
+
+### Requirement: AI request is not authorization
+The server SHALL NOT set provenance, accept an actor, or offer any approval tool.
+
+#### Scenario: Tool surface
+- **WHEN** a client lists tools with commands enabled
+- **THEN** no tool accepts `actor` or `provenance`
+- **AND** no tool approves, authorizes or records a decision
+
+#### Scenario: Recorded actor
+- **GIVEN** an executed transition
+- **WHEN** the service event is read
+- **THEN** `actor.kind` is the verified principal's kind and not a tool argument

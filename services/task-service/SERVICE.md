@@ -13,7 +13,7 @@ Owns task lifecycle and authoritative task records. It does not modify another s
 `get_task` and `list_task_events` (reference API exposes current record; event history is stored in outbox).
 
 ## Events
-`TaskStateChanged`, conforming to `schemas/events/state-transition-event.schema.json`.
+`StateTransitioned` (entity type `Task`), conforming to `schemas/events/state-transition-event.schema.json`.
 
 ## State machine
 Initial state: `PLANNED`.

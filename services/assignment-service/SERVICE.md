@@ -13,7 +13,7 @@ Owns assignment lifecycle and authoritative assignment records. It does not modi
 `get_assignment` and `list_assignment_events` (reference API exposes current record; event history is stored in outbox).
 
 ## Events
-`AssignmentStateChanged`, conforming to `schemas/events/state-transition-event.schema.json`.
+`StateTransitioned` (entity type `Assignment`), conforming to `schemas/events/state-transition-event.schema.json`.
 
 ## State machine
 Initial state: `REQUESTED`.
