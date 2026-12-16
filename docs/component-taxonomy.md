@@ -397,10 +397,11 @@ For Mission / Task / Assignment / Track / Debrief, use `docs/MMA-001-principles.
 ## 7. Skill hook (what AIs must do)
 
 1. Complete **§6.1 Classification checklist**.
-2. Copy **§6.2 / §6.3 / §6.4** into `services/{{name}}/SERVICE.md` (or a design note).
-3. New commands/events → update `schemas/` and OpenSpec **first**.
-4. Apply MMA-001 (ownership, state machine, outbox, correlation, health).
-5. Keep **three separate “gateway-ish” words**:
+2. **Route to other standards** via `docs/standards-routing.md` (OMS / UCI / AMS GRA / A-GRA / product standards). Do not invent sensor or autonomy detail that those standards already own.
+3. Copy **§6.2 / §6.3 / §6.4** into `services/{{name}}/SERVICE.md` (or a design note).
+4. New commands/events → update `schemas/` and OpenSpec **first**.
+5. Apply MMA-001 (ownership, state machine, outbox, correlation, health).
+6. Keep **three separate “gateway-ish” words**:
    - **Isolator** (OMS architecture boundary)
    - **Gateway Capability** (UCI schema)
    - **operator-gateway** (MAP identity)
