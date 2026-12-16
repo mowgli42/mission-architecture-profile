@@ -24,6 +24,7 @@ Complete taxonomy §6.1, then open the matching row before writing contracts.
 | `platform_domain_service` | **MAP** Platform Service ownership (entity availability) | Onboard track/resource/health behaviors → **AMS GRA** MPS + Resource Management + **MASI**; do **not** treat this as OMS Platform PDD work |
 | `isolator` | **OMS** §6.4 Isolators + Isolator checklist / Service Contract (OMS-facing) | Cyber constraints → OMS cybersecurity guide; external waveforms/C2 → program-specific + UCI as applicable |
 | `uci_gateway_capability` | **UCI** GatewayCapability / GatewayCommand / GatewayActivity / Status (message processor / product disseminator) | Often paired with an Isolator or Service — keep UoR vs Capability distinct |
+| Own-platform vs sensor products vs tasking | **`docs/uci-message-map.md`** — ServiceStatus / SystemStatus / PositionReport vs Entity / Product vs Task / Strike / DMPI; **Opaque** + **NameValuePair** escape hatches | Prefer typed Capability/Entity/Task; do not bypass with Opaque when the payload type can be published |
 | `domain_service` (task, track, fusion, assignment, …) | **OMS** Service + **UCI** Capability category for that function | Composed across MFA/MFP/MPS → **AMS GRA Skill** (Software Architecture + OMS/AMS GRA Service MPUs) |
 | Autonomy / collaborative behaviors | **A-GRA** Level-1 interfaces (vehicle, mission systems, C2, peer-to-peer, planning, debrief); UCI + autonomy extensions | Onboard execution resources → **AMS GRA** Skills/MPS; MAP still journals decisions and correlation |
 | `operator-gateway` | **MAP** `docs/spiffe-identity.md` only | Never substitute for Isolator or A-GRA C2 interface |
@@ -93,7 +94,8 @@ Highest leverage for agent-shaping (docs first, then stubs):
 2. **Four OMS data-exchange types** in MMA-001 / skill (especially Data Transfer for sensor products).  
 3. **Sensor ladder** (Subsystem/Adapter vs MFA/MEL) in taxonomy examples.  
 4. **A-GRA routing** (this document) kept current.  
-5. Optional: `SERVICE.md` ↔ OMS Service Contract field mapping (without claiming compliance).
+5. Optional: `SERVICE.md` ↔ OMS Service Contract field mapping (without claiming compliance).  
+6. Deepen `docs/uci-message-map.md` with program-pinned UCI revision excerpts (Entity/Task MDT field tables).
 
 ## 7. Skill hook
 

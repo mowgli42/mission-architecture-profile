@@ -38,6 +38,7 @@ The objective is not merely interoperability. It is to make the system understan
 | Normative architecture specification (MMA-001+) | `docs/` | In progress |
 | Component taxonomy (sensor / platform / Isolator; OMS-aligned) + AI templates | `docs/component-taxonomy.md` | Draft |
 | Standards routing (classify → OMS / UCI / AMS GRA / A-GRA / product stds) | `docs/standards-routing.md` | Draft |
+| UCI message map (own-platform vs Entity/Product; Opaque escape; tasking) | `docs/uci-message-map.md` | Draft |
 | OpenSpec requirements using Gherkin scenarios | `openspec/` | Initial |
 | JSON Schema definitions for service contracts and events | `schemas/` | Initial |
 | Reference service implementation | `reference-service/` | Stub |

@@ -45,4 +45,5 @@ A service is not complete until its contracts, state transitions, observability,
 
 See `docs/MMA-001-principles.md` for the full normative rules and the standard service anatomy.  
 See `docs/component-taxonomy.md` for sensor vs platform vs Isolator distinctions (and Isolator vs UCI Gateway Capability), worked examples, and copy-paste templates for other AIs.  
-See `docs/standards-routing.md` for classify → OMS / UCI / AMS GRA / A-GRA / product-standard routing.
+See `docs/standards-routing.md` for classify → OMS / UCI / AMS GRA / A-GRA / product-standard routing.  
+See `docs/uci-message-map.md` for ServiceStatus/SystemStatus/Position vs Entity/Product, Opaque/NameValuePair escapes, and sensor/strike tasking message families.
