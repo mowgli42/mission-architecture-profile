@@ -4,6 +4,8 @@ This document defines an optional, production-oriented identity layer for MAP se
 
 When enabled, SPIFFE mTLS replaces caller-supplied or header-based actor claims with a cryptographically verified workload identity.
 
+**Production ingress rule**: A trusted gateway MUST authenticate the caller, **strip** externally supplied identity headers (`X-Verified-Actor-*`), and inject only authenticated context. Untrusted clients MUST NOT be able to forge `VerifiedActorContext` via headers. Header fallback remains local/test-only.
+
 ## 1. SPIFFE ID Naming Scheme
 
 ```

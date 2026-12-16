@@ -83,6 +83,7 @@ def create_app(
         event_payload = {
             "event_id": event_id,
             "event_type": "StateTransitioned",
+            "schema_version": "1",
             "occurred_at": now_iso,
             "producer": SERVICE_NAME,
             "correlation_id": cmd.correlation_id,

@@ -39,7 +39,9 @@ Shared health pack lives in `.cursor/skills/` and `.cursor/rules/` — follow th
 ## House vocabulary
 
 - MAP — Mission Architecture Profile (this repo). Do not write "OMS" as if it is the same.
-- Event log / journal — append-only source of truth for reconstruction. Do not write "database state" as authoritative.
+- Authoritative current state — each service owns its live entity state.
+- Event log / journal — append-only authoritative record of historical changes and decisions; reconstruct history from validated events (+ snapshots). Do not treat either "database only" or "journal only" as the whole story — see MMA-001 Rule 7.
+- Mission thread — cross-service operational behavior (MMA-002); a service is not done until it contributes correctly to the thread it claims to support.
 
 ## Borrowed patterns
 

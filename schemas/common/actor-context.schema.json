@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mowgli42/mission-architecture-profile/schemas/common/actor-context.schema.json",
+  "title": "ActorContext",
+  "description": "Verified actor identity recorded on operational events. MUST match VerifiedActorContext.to_event_actor() / SPIFFE docs — never invent parallel actor shapes.",
+  "type": "object",
+  "required": ["id", "kind", "auth_method"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Verified principal id (SPIFFE ID, gateway-resolved subject, etc.)"
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["human_operator", "service_account", "ai_agent", "system"]
+    },
+    "auth_method": {
+      "type": "string",
+      "minLength": 1,
+      "examples": ["mtls-svid", "gateway_header", "oidc"]
+    }
+  },
+  "additionalProperties": false
+}

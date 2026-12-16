@@ -35,7 +35,9 @@ The objective is not merely interoperability. It is to make the system understan
 
 | Deliverable | Location | Status |
 |-------------|----------|--------|
-| Normative architecture specification (MMA-001+) | `docs/` | In progress |
+| Normative architecture specification (MMA-001+) | `docs/MMA-001-principles.md` | In progress |
+| Mission thread architecture (MMA-002) | `docs/MMA-002-mission-thread-architecture.md` | Draft |
+| Canonical event envelope + actor context | `schemas/common/` | Draft |
 | Component taxonomy (sensor / platform / Isolator; OMS-aligned) + AI templates | `docs/component-taxonomy.md` | Draft |
 | Standards routing (classify → OMS / UCI / AMS GRA / A-GRA / product stds) | `docs/standards-routing.md` | Draft |
 | UCI message map (own-platform vs Entity/Product; Opaque escape; tasking) | `docs/uci-message-map.md` | Draft |
@@ -50,11 +52,11 @@ The objective is not merely interoperability. It is to make the system understan
 ## Quick Start
 
 1. Read `docs/MMA-001-principles.md` (mandatory rules).
-2. Read `docs/component-taxonomy.md` if the capability touches sensors, platforms, or Mission Package boundaries — classify kind (Subsystem/Adapter vs Isolator vs MAP platform entity) before scaffolding.
-3. Read `docs/standards-routing.md` after classification — open OMS / UCI / AMS GRA / A-GRA / product standards for sensor and autonomy detail instead of inventing it in MAP.
-4. Review service responsibilities and the standard service anatomy.
-5. Validate events against the schemas in `schemas/`.
-6. Use the AI Skill in `skills/` when generating new services.
+2. Read `docs/MMA-002-mission-thread-architecture.md` for cross-service mission-thread / F2T2EA behavior.
+3. Read `docs/component-taxonomy.md` if the capability touches sensors, platforms, or Mission Package boundaries — classify kind before scaffolding.
+4. Read `docs/standards-routing.md` and `docs/uci-message-map.md` after classification.
+5. Emit events using `schemas/common/event-envelope.schema.json` (snake_case) + actor-context.
+6. Use the AI Skill in `skills/` (10-step workflow) when generating new services.
 
 ## License
 MIT

@@ -85,13 +85,18 @@ def create_app(
         event_payload = {
             "event_id": event_id,
             "event_type": "StateTransitioned",
+            "schema_version": "1",
             "occurred_at": now_iso,
             "producer": SERVICE_NAME,
             "correlation_id": cmd.correlation_id,
             "causation_id": cmd.causation_id,
             "actor": actor.to_event_actor(),
             "entity": {"type": "Assignment", "id": cmd.assignment_id},
-            "transition": {"from": "NONE", "to": "ASSIGNED", "reason": f"assigned_asset_{cmd.asset_id}_to_task_{cmd.task_id}"},
+            "transition": {
+                "from": "NONE",
+                "to": "ASSIGNED",
+                "reason": f"assigned_asset_{cmd.asset_id}_to_task_{cmd.task_id}",
+            },
         }
 
         try:
