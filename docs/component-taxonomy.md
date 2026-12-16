@@ -1,157 +1,189 @@
-# MAP Component Taxonomy — Sensor Interfaces, Platform Services, Gateways
+# MAP Component Taxonomy — Aligned to OMS / UCI / AMS GRA
 
-**Audience**: AI coding agents (and humans) who do **not** already know OMS or AMS-GRA.  
+**Audience**: AI coding agents (and humans) who do **not** already know OMS or AMS GRA.  
 **Status**: Teaching / prototype (graham-bell). Not a substitute for MMA-001 rules.  
+**Standards checked against**: OMS Standard v2.5 (OMSC-STD-001 Rev M); UCI message concepts (GatewayCapability family); AMS GRA public summary (onboard mission-system GRA).  
 **Related**: `docs/MMA-001-principles.md`, `docs/service-responsibilities.md`, `docs/spiffe-identity.md`, `skills/map-skill.md`
 
 ## 1. Why this document exists
 
 MAP tells agents how to build **operable** services (ownership, state, events, reconstruction).  
-OMS / UCI / AMS-GRA tell systems how to **interoperate**.
+OMS / UCI / AMS GRA tell systems how to **interoperate on (and across) a mission package**.
 
 Agents that only see MAP’s flat service list often invent the wrong boundary:
 
 | Trap | Wrong outcome |
 |------|----------------|
 | Treat every name as a peer FastAPI domain service | Sensor adapters “own” mission assignment truth |
-| Equate MAP “Platform Service” with OMS “platform services” | Confused ownership and duplicate state |
-| Treat every “gateway” as the SPIFFE operator ingress | Foreign systems write into authoritative MAP state |
+| Equate MAP “Platform Service” with OMS **Platform** | Confused ownership; OMS Platform does not provide Capabilities |
+| Call every boundary a “gateway” | Miss OMS **Isolator**; conflate with UCI **Gateway Capability** |
+| Treat AMS GRA as a ground architecture | Misplace onboard MFA/MFP/MPS concepts onto ground C2 |
 
-**Rule**: Before scaffolding code, classify the component kind. Anatomy follows kind.
+**Rule**: Before scaffolding code, classify the component kind. Anatomy follows kind. Prefer OMS architecture terms when talking about Mission Package boundaries.
 
-## 2. MAP vs OMS / AMS-GRA (minimum vocabulary)
+## 2. MAP vs OMS / UCI / AMS GRA (minimum vocabulary)
 
-| Term | What it means here | What it is **not** |
-|------|--------------------|--------------------|
-| **OMS / UCI** | Interoperability contracts: how components exchange messages and capabilities across a mission system | MAP’s implementation rules |
-| **AMS GRA** | Ground/reference architecture patterns for how ground applications and services relate | A MAP service name |
-| **MAP** | How to implement a capability so it is owned, stateful, auditable, and reconstructable | A wire protocol standard |
-| **Operator gateway** (`docs/spiffe-identity.md`) | Identity/auth ingress for humans and AI agents into MAP services | A bridge to another aircraft, C2, or OMS peer |
+| Term | Source meaning | What it is **not** |
+|------|----------------|--------------------|
+| **OMS** | Open Mission Systems — Mission Package of Platform + Subsystems + Services + **Isolators**, exchanging via ASB/CAL | MAP’s implementation/observability rules |
+| **UCI** | Message/data model (XSD) used as the OMS Message Set | The architecture element taxonomy |
+| **AMS GRA** | **Onboard** Agile Mission Suite Government Reference Architecture (MFA / MFP / MPS layers; inherits OMS ASB/messages) | A ground-station or enterprise-C2 specification |
+| **OMS Platform** | Infrastructure UoR: ASB, CAL, OCE/Other Mission Processing, time/position, storage. **Does not provide Capabilities** | MAP’s Platform *domain service* (entity availability owner) |
+| **OMS Subsystem** | Hardware + software UoR — payloads/sensors (RADAR, EO/IR, …); may include an **Adapter** to legacy gear | A pure software Isolator |
+| **OMS Service** | Software-only UoR providing mission functions/Capabilities over CAL | Identity ingress |
+| **OMS Isolator** | Software UoR between the Mission Package and **external** elements; format/protocol/policy conversion; prevents cross-coupling | UCI “Gateway Capability” (see below) |
+| **UCI Gateway Capability** | Schema capability: message processor / product disseminator (`GatewayCapability`, `GatewayCommand`, `GatewayActivity`, …) | The Isolator *architecture element* |
+| **MAP** | How to implement a capability so it is owned, stateful, auditable, reconstructable | A wire protocol or Mission Package UoR catalog |
+| **Operator gateway** (`docs/spiffe-identity.md`) | MAP identity/auth ingress for humans and AI agents | Isolator; UCI Gateway Capability |
 
-House vocabulary (also in `AGENTS.md`): write **MAP**, not “OMS”, when meaning this profile. Do not treat MAP and OMS as synonyms.
+House vocabulary: write **MAP** when meaning this profile. Do not treat MAP and OMS as synonyms.
 
-## 3. Three component kinds
+### 2.1 Isolator vs “gateway” (read this twice)
+
+You were right to question the earlier MAP wording.
+
+1. **OMS architecture reference for the Mission Package boundary is Isolator**, not “gateway.”  
+   Per OMS §6.4: an Isolator is software-only; OMS-facing side uses CAL + Service Contract; it performs data management (format/protocol conversion, rules); it does **not** by itself provide an OMS Capability (though it may *advertise* an external system’s capability inside the package).
+
+2. **UCI does define Gateway\* messages** — a **Gateway Capability** is “synonymous with a Message Processor and/or a product disseminator.” That is a *capability category* in the schema (how you advertise/command a comms message processor), not the OMS UoR named Isolator.
+
+3. **MAP implication**:  
+   - When teaching *architecture boundaries* to external systems → say **Isolator** (OMS term).  
+   - When teaching *comms message-processor capabilities* in UCI → say **Gateway Capability**.  
+   - Keep MAP’s SPIFFE **operator-gateway** as a third, unrelated meaning (identity ingress only).
+
+## 3. Three MAP kinds ↔ OMS elements
 
 ```text
-                    ┌─────────────────────────────┐
-                    │   Foreign system / peer     │
-                    │  (other platform, C2, OMS)  │
-                    └──────────────▲──────────────┘
-                                   │
-                    ┌──────────────┴──────────────┐
-                    │  3. SYSTEM GATEWAY          │
-                    │  translate + quarantine     │
-                    │  do NOT own foreign state   │
-                    └──────────────▲──────────────┘
-                                   │
-         ┌─────────────────────────┼─────────────────────────┐
-         │                         │                         │
-┌────────┴────────┐     ┌──────────┴──────────┐    ┌─────────┴─────────┐
-│ 2. PLATFORM     │     │  DOMAIN SERVICES    │    │ 1. SENSOR /       │
-│    DOMAIN       │◄────┤  Mission, Task,     │───►│    DEVICE         │
-│    SERVICE      │     │  Assignment, …      │    │    INTERFACE      │
-│  owns *this*    │     │  own mission truth  │    │  adapt device     │
-│  platform state │     └─────────────────────┘    │  do NOT own       │
-└─────────────────┘                                │  mission truth    │
-                                                   └─────────▲─────────┘
-                                                             │
-                                                   ┌─────────┴─────────┐
-                                                   │  Physical / sim   │
-                                                   │  sensor / effector│
-                                                   └───────────────────┘
+     External system (other Mission Package, aircraft systems, C2, safety, …)
+                              │
+                 ┌────────────┴────────────┐
+                 │  OMS ISOLATOR           │  ← architecture boundary UoR
+                 │  (MAP: isolator)        │     may advertise foreign Capability
+                 └────────────▲────────────┘
+                              │ CAL / ASB (OMS Platform infrastructure)
+         ┌────────────────────┼────────────────────┐
+         │                    │                    │
+┌────────┴────────┐  ┌────────┴────────┐  ┌────────┴────────┐
+│ OMS SERVICES    │  │ MAP domain svcs │  │ OMS SUBSYSTEM   │
+│ (Capabilities)  │  │ Mission/Task/…  │  │ (+ Adapter)     │
+│                 │  │ + MAP Platform  │  │ sensors/payloads│
+│ UCI Gateway     │  │   domain owner  │  │ MAP: sensor_    │
+│ Capability may  │  │ ≠ OMS Platform  │  │ interface       │
+│ live here       │  └─────────────────┘  └────────▲────────┘
+└─────────────────┘                                 │
+                                          device / legacy sensor
 ```
 
-### 3.1 Sensor / device interface (adapter)
+### 3.1 Sensor / device interface → OMS Subsystem (+ Adapter)
 
-**Job**: Speak to a sensor or effector; translate between device/protocol space and MAP contracts; report link health and data freshness.
+**Job**: Speak to a sensor or effector; translate between device/protocol space and mission contracts; report link health and data freshness.
 
 | Owns | Does **not** own |
 |------|------------------|
 | Device session / link state | Mission lifecycle |
 | Sensor configuration *as applied to the device* | Assignment / task authoritative state |
-| Raw or near-raw observation ingress shaping | Platform availability for the whole aircraft |
-| Freshness of *this* sensor feed | Foreign system identity mapping |
+| Raw or near-raw observation ingress shaping | Whole-vehicle “platform availability” as a mission entity |
+| Freshness of *this* sensor feed | Foreign-system isolation (that is Isolator) |
 
-**Typical MAP events**: `SensorLinkStateChanged`, `SensorConfigApplied`, `ObservationIngested` (when productized).  
+**OMS mapping**: Closest to a **Subsystem** (payloads/sensors with dedicated HW/SW). Legacy gear often uses an **Adapter** *inside* the Subsystem boundary (OMS: Adapter is part of the Subsystem; non-OMS-facing device protocol need not be documented as OMS messages).
+
 **Trust boundary**: device and its driver; treat device data as untrusted until validated.
 
-### 3.2 Platform domain service
+### 3.2 Platform domain service → MAP concept (≠ OMS Platform)
 
-**Job**: Authoritative owner of **this system’s** platform entity: identity, availability, capability offers, status, freshness of platform-level truth.
+**Job**: Authoritative owner of **this managed entity’s** platform record for mission management: identity, availability, capability summary, freshness.
 
 | Owns | Does **not** own |
 |------|------------------|
-| `platform_id` and platform state machine | Sensor device drivers |
-| Availability / assignment eligibility of the platform | Tasks and missions |
-| Platform-level capability summary (what this platform offers) | Foreign platforms’ authoritative state |
-| Freshness of platform status | Operator identity ingress |
+| `platform_id` and platform state machine | Sensor device drivers / Subsystem Adapters |
+| Availability / assignment eligibility | Tasks and missions |
+| Mission-facing capability summary | Foreign platforms’ authoritative state |
+| Status freshness | OMS Platform infrastructure (ASB/CAL/OCE) |
 
-**Name collision warning**: In MAP, “Platform Service” means a **domain service about the platform entity**. It is **not** shorthand for “every OMS platform service” or “the vehicle middleware.”
+**Name collision (critical)**:
+
+| Phrase | Meaning |
+|--------|---------|
+| **OMS Platform** | Infrastructure UoR — no Capabilities |
+| **MAP Platform Service** | Domain service owning the *platform entity* used by planners/operators |
+| **AMS GRA “platform”** | The onboard mission system / airframe context AMS GRA slots into |
 
 **Reference in this repo**: `services/platform-service/` — availability scaffold only.
 
-### 3.3 System gateway (cross-platform / cross-system)
+### 3.3 Isolator → OMS Isolator (was mislabeled “system gateway”)
 
-**Job**: Bridge to **another** platform, C2 node, AMS GRA application, or external OMS peer. Map foreign IDs, quarantine foreign trust, translate events/commands **without becoming the owner of foreign authoritative state**.
+**Job**: Boundary between the Mission Package (or MAP-managed system) and **external** elements. Translate schemas/protocols, enforce isolation policy, quarantine foreign trust. Do **not** become the owner of foreign—or local domain—authoritative state.
 
 | Owns | Does **not** own |
 |------|------------------|
-| Translation / mapping tables (local ↔ foreign IDs) | The foreign system’s mission/platform truth |
-| Gateway session / link health to the peer | Local Assignment/Task authoritative mutations *on behalf of* unverified foreign claims |
-| Ingress/egress policy for foreign messages | Operator/AI authentication (that is **operator-gateway**) |
-| Provenance tags (“came from peer X”) | Silent overwrite of local journal facts |
+| Isolator-local session / mapping tables | Foreign system’s mission/platform truth |
+| OMS-facing Service Contract + status (`ServiceStatus`) | Silent mutation of Assignment/Task/Mission rows |
+| Reject / quarantine reasons | Operator/AI authentication (**operator-gateway**) |
+| Optional advertisement of an *external* Capability inside the package | Being an OMS Subsystem |
 
-**Distinct from operator-gateway**:  
-- **Operator gateway** = humans/AI agents enter MAP with verified identity.  
-- **System gateway** = another *system* peers with MAP across a trust and schema boundary.
+**Distinct terms**:
+
+| Term | Role |
+|------|------|
+| **Isolator** | OMS architecture boundary UoR |
+| **UCI Gateway Capability** | Comms message processor / product disseminator *capability* (schema) |
+| **operator-gateway** | MAP SPIFFE/identity ingress |
+
+A single deployment may use an Isolator *and* expose a Gateway Capability on the OMS-facing side — still two concepts.
 
 ## 4. Decision tree (AI agents: run this first)
 
 Answer in order; stop at the first yes.
 
-1. **Does this component primarily talk to a device, sensor, or effector protocol?**  
-   → Kind = **sensor / device interface**.
-2. **Does this component primarily own the lifecycle/status of *this* vehicle/platform entity for mission management?**  
-   → Kind = **platform domain service**.
-3. **Does this component primarily translate to/from another system, platform, or external standard peer (OMS/UCI/AMS GRA/C2)?**  
-   → Kind = **system gateway**.
-4. **Otherwise** → Kind = **ordinary MAP domain service** (Mission, Task, Assignment, Track, Debrief, …). Follow MMA-001 anatomy as today.
+1. **Does this primarily talk to a device, sensor, or effector (or legacy payload protocol)?**  
+   → Kind = **`sensor_interface`** (OMS: Subsystem / Adapter).
+2. **Does this primarily own the lifecycle/status of *this* managed platform *entity* for mission management?**  
+   → Kind = **`platform_domain_service`** (MAP-only; not OMS Platform).
+3. **Does this primarily isolate/translate to/from elements *external* to the Mission Package (other systems, aircraft buses outside OMS, external C2, safety interfaces)?**  
+   → Kind = **`isolator`** (OMS Isolator).  
+   If it is specifically a UCI message-processor/product-disseminator capability, also tag **`uci_gateway_capability`** (schema role — usually implemented as Service/Subsystem Capability, sometimes advertised via Isolator).
+4. **Otherwise** → Kind = **`domain_service`** (Mission, Task, Assignment, Track, Debrief, …).
 
 If two answers feel true, you have **two components**, not one.
 
 ## 5. Worked examples
 
-### Example A — EO/IR turret on an aircraft
+### Example A — EO/IR turret on an aircraft (OMS-shaped)
 
-| Piece | Kind | Why |
-|-------|------|-----|
-| Driver that points the turret and reads frames | Sensor / device interface | Device protocol + link health |
-| Service that says “Aircraft A is AVAILABLE / ASSIGNED” | Platform domain service | Owns this platform’s mission-facing status |
-| Bridge that publishes selected tracks to a partner C2 over their schema | System gateway | Foreign trust + ID mapping; does not own C2’s state |
-| Service that assigns Aircraft A to Mission 12 | Assignment (domain) | Owns assignment relationships |
+| Piece | MAP kind | OMS / UCI term |
+|-------|----------|----------------|
+| Turret HW + control/software presenting EO/IR Capability | `sensor_interface` | **Subsystem** (+ Adapter if legacy) |
+| Software owning “Aircraft A AVAILABLE/ASSIGNED” for planners | `platform_domain_service` | *Not* OMS Platform |
+| Soft boundary to flight-safety / non-OMS aircraft systems | `isolator` | **Isolator** |
+| Message processor that disseminates products off-board | often Capability on a Service/Subsystem | **UCI Gateway Capability** |
+| Assign Aircraft A to Mission 12 | `domain_service` | OMS Service (or MAP service implementing similar ownership) |
 
-**Anti-pattern**: One “SensorService” that also flips platform availability and accepts C2 tasking commands.
+**Anti-pattern**: One “SensorService” that also flips platform availability, hosts the Isolator, and accepts off-board tasking.
 
-### Example B — Ground station talking to a fleet
+### Example B — Ground mission management (MAP) talking to an onboard AMS GRA / OMS package
 
-| Piece | Kind | Why |
-|-------|------|-----|
-| Radio/modem adapter for vehicle telemetry | Sensor / device interface (or transport adapter) | Link + framing |
-| Fleet “platform registry” for owned vehicles | Platform domain service (or fleet variant) | Authoritative for *managed* platforms |
-| AMS GRA–facing connector into enterprise C2 | System gateway | External architecture boundary |
-| Mission planning API | Mission domain service | Owns mission aggregate |
+| Piece | MAP kind | Notes |
+|-------|----------|-------|
+| Onboard MFA/MFP/MPS stack | *Onboard AMS GRA* | Not a ground GRA |
+| Soft boundary from ground MAP into the aircraft Mission Package | `isolator` (on the package side) and/or MAP-side peer adapter | OMS term remains Isolator at the package boundary |
+| Ground registry of managed vehicles | `platform_domain_service` | MAP entity ownership |
+| Mission planning API on the ground | `domain_service` | MAP Mission aggregate |
 
-### Example C — What *not* to do with “gateway”
+**Do not** describe AMS GRA as the ground specification. Ground systems may *peer with* AMS GRA–compliant aircraft; AMS GRA itself is onboard.
 
-| Name | Correct kind | Wrong use |
-|------|--------------|-----------|
-| `operator-gateway` | Identity ingress | Using it as the only place that understands OMS messages |
-| `oms-peer-gateway` | System gateway | Letting it `UPDATE` local `assignment` rows because “the peer said so” |
-| `sensor-gateway` (ambiguous) | Prefer **sensor interface** if device-facing | Hiding a system gateway behind a sensor name |
+### Example C — Naming hygiene
+
+| Name | Prefer | Avoid |
+|------|--------|-------|
+| Boundary to external system | `…-isolator` / kind `isolator` | Calling it only “gateway” without OMS context |
+| UCI message processor Capability | `uci_gateway_capability` / GatewayCapability docs | Equating it with Isolator |
+| SPIFFE human/AI ingress | `operator-gateway` | Using it as the OMS peer boundary |
+| Device-facing code | `sensor_interface` / Subsystem Adapter | `sensor-gateway` |
 
 ## 6. Templates for other AIs
 
-Copy these into a new `SERVICE.md` (or design note) **before** writing code. Fill every `{{placeholder}}`. Do not invent HTTP routes or event type names that are not already in `schemas/` / OpenSpec—propose contract updates first (`AGENTS.md`).
+Copy into a new `SERVICE.md` (or design note) **before** writing code. Fill every `{{placeholder}}`. Do not invent HTTP routes or event types absent from `schemas/` / OpenSpec — propose contracts first (`AGENTS.md`).
 
 ### 6.1 Classification checklist (required)
 
@@ -159,14 +191,16 @@ Copy these into a new `SERVICE.md` (or design note) **before** writing code. Fil
 # Component classification
 
 - Proposed name: {{name}}
-- Kind (pick one): sensor_interface | platform_domain_service | system_gateway | domain_service
+- Kind (pick one): sensor_interface | platform_domain_service | isolator | domain_service
+- Optional schema role: uci_gateway_capability | none
+- OMS element analogy: Subsystem(+Adapter) | (none — MAP platform entity) | Isolator | Service
 - Decision-tree step that matched: {{1-4}}
 - Authoritative data this component owns: {{list}}
 - Authoritative data this component must NEVER own: {{list}}
-- Upstream trust boundary: {{device | local services | foreign system | operator}}
+- Upstream trust boundary: {{device | local services | external-to-mission-package | operator}}
 - Downstream consumers: {{list}}
 - Correlation: how `correlation_id` / `causation_id` enter this component: {{describe}}
-- Distinct from nearby kinds: {{one sentence each}}
+- Distinct from nearby kinds: {{one sentence each — especially Isolator vs Gateway Capability vs operator-gateway}}
 ```
 
 ### 6.2 Sensor / device interface — `SERVICE.md` template
@@ -177,10 +211,13 @@ Copy these into a new `SERVICE.md` (or design note) **before** writing code. Fil
 ## Kind
 sensor_interface
 
+## OMS analogy
+Subsystem (payload/sensor); Adapter if bridging legacy device protocols.
+
 ## Responsibility
-Adapt {{device}} between {{protocol_or_bus}} and MAP contracts. Own link/session
-state and applied device configuration. Do not own mission, assignment, or
-platform availability truth.
+Adapt {{device}} between {{protocol_or_bus}} and MAP/OMS-facing contracts.
+Own link/session state and applied device configuration. Do not own mission,
+assignment, or MAP platform-entity availability. Do not act as Isolator.
 
 ## Authoritative data
 - `{{device_id}}`
@@ -190,25 +227,25 @@ platform availability truth.
 
 ## Non-goals
 - Mission / task / assignment commands
-- Declaring the whole platform AVAILABLE/UNAVAILABLE (that is platform domain)
-- Peering with foreign C2/OMS systems (that is system gateway)
+- Declaring the whole platform entity AVAILABLE/UNAVAILABLE
+- Mission Package isolation from external systems (that is isolator)
 
 ## Commands (local / trusted callers only)
-- `Apply{{Sensor}}Config` — …
-- `Reset{{Sensor}}Link` — …
+- `Apply{{Sensor}}Config`
+- `Reset{{Sensor}}Link`
 
 ## Queries
 - `Get{{Sensor}}Status`
 - `Get{{Sensor}}Config`
 
-## Events (must be journalable when they affect operations)
-- `{{Sensor}}LinkStateChanged` — envelope fields per state-transition-event schema
-- (Optional) observation/product events — only after schema exists in `schemas/`
+## Events
+- `{{Sensor}}LinkStateChanged` — state-transition-event envelope when productized
+- Observation/product events — only after schema exists in `schemas/`
 
 ## State machine
 DISCONNECTED -> CONNECTING -> READY
 READY -> DEGRADED -> READY | FAILED
-* -> DISCONNECTED (on intentional teardown)
+* -> DISCONNECTED (intentional teardown)
 
 ## Trust and validation
 - Treat device bytes as untrusted until validated against {{schema_or_checks}}.
@@ -222,112 +259,123 @@ Distinguish: process health ≠ device link state ≠ data freshness.
 ### 6.3 Platform domain service — `SERVICE.md` template
 
 ```markdown
-# Platform Service (domain)
+# Platform Service (MAP domain)
 
 ## Kind
 platform_domain_service
 
+## OMS analogy
+None directly. **Not** the OMS Platform UoR (infrastructure).
+Do not confuse with AMS GRA onboard layers.
+
 ## Responsibility
-Own authoritative state for **this system's** platform entity
-`{{platform_id}}`: availability, status, and capability summary used by mission
-management. Not a device driver. Not an OMS peer bridge.
+Own authoritative state for **this managed** platform entity
+`{{platform_id}}`: availability, status, and capability summary used by
+mission management. Not a device driver. Not an Isolator.
 
 ## Authoritative data
 - `platform_id`
 - platform state (see state machine)
-- capability_summary (what this platform offers to planners)
+- capability_summary
 - status_freshness
 
 ## Non-goals
-- Sensor/effector protocols
-- Foreign platform truth (ingest via system gateway as *claims*, then map)
+- Sensor/effector protocols (Subsystem/Adapter)
+- Foreign platform truth (claims enter via Isolator, owning service decides)
 - Operator authentication (operator-gateway)
+- Implementing ASB/CAL/OCE (OMS Platform)
 
 ## Commands
-- `TransitionPlatform` — validated against state machine; atomic with outbox event
+- `TransitionPlatform` — validated; atomic with outbox event
 
 ## Queries
 - `GetPlatform`
 - `ListPlatformEvents`
 
 ## Events
-- `PlatformStateChanged` (or repo schema name) conforming to
+- `PlatformStateChanged` conforming to
   `schemas/events/state-transition-event.schema.json`
 
 ## State machine
 AVAILABLE -> ASSIGNED, UNAVAILABLE
 ASSIGNED -> AVAILABLE, UNAVAILABLE
 UNAVAILABLE -> AVAILABLE
-
-## Notes for AIs
-If you need OMS-style “platform services” as interoperability endpoints, that is
-an **external contract** concern. Implement MAP ownership here; put wire
-adaptation in a **system gateway** or standards adapter, not inside this owner.
 ```
 
-### 6.4 System gateway — `SERVICE.md` template
+### 6.4 Isolator — `SERVICE.md` template
 
 ```markdown
-# {{Peer}} System Gateway
+# {{PeerOrExternal}} Isolator
 
 ## Kind
-system_gateway
+isolator
+
+## OMS analogy
+OMS Isolator (UoR). Software-only. OMS-facing side uses CAL + Service Contract.
+Optional: advertise an external Capability inside the package without owning it.
+
+## Optional UCI role
+uci_gateway_capability: {{yes/no — only if this also *is* a message processor /
+product disseminator Capability; usually keep as a separate Capability owner}}
 
 ## Responsibility
-Bridge MAP to {{peer_system}} (e.g. partner C2, AMS GRA app, OMS peer).
-Translate schemas and IDs. Quarantine foreign trust. Never become the
-authoritative owner of foreign—or local—domain state.
+Isolate {{external_system}} from the Mission Package / MAP core.
+Translate schemas and IDs. Quarantine foreign trust. Never become authoritative
+owner of foreign—or local—domain state.
 
-## Authoritative data (gateway-local only)
+## Authoritative data (isolator-local only)
 - `peer_link_id` / session state
 - id_map: local_id ↔ foreign_id
 - last_ingress_at / last_egress_at
-- quarantine / reject reasons for bad foreign messages
+- quarantine / reject reasons
 
 ## Non-goals
-- Owning Mission / Task / Assignment / Platform rows
-- Silently accepting foreign “commands” as local state without the owning service
+- Owning Mission / Task / Assignment / Platform-entity rows
+- Accepting foreign commands as local state without the owning service
 - Replacing operator-gateway for human/AI identity
+- Being an OMS Subsystem
 
-## Ingress path (foreign → MAP)
-1. Authenticate peer (mTLS / SPIFFE / agreed peer auth).
-2. Validate foreign payload against {{foreign_schema}}.
-3. Map foreign IDs → local IDs (unknown IDs → reject or hold).
-4. Emit a **command request** or **claim event** to the owning MAP service —
+## Ingress path (external → package/MAP)
+1. Authenticate peer / external interface per Service Contract.
+2. Validate payload against {{foreign_or_uci_schema}}.
+3. Map foreign IDs → local IDs (unknown → reject or hold).
+4. Emit a **command request** or **claim** to the owning service —
    owning service decides validity.
-5. Journal gateway decisions (accepted translation vs rejected) with correlation IDs.
+5. Journal isolator decisions with correlation IDs.
 
-## Egress path (MAP → foreign)
-1. Subscribe to allowed local events only.
-2. Map local → foreign IDs and schemas.
+## Egress path (package/MAP → external)
+1. Subscribe to allowed local events / OMS topics only.
+2. Map local → external IDs and schemas.
 3. Send; record delivery/failure without rewriting local history.
 
-## Events (gateway)
-- `PeerLinkStateChanged`
+## Events (isolator-local)
+- `PeerLinkStateChanged` / isolator ServiceStatus equivalent
 - `ForeignMessageRejected` (reason_code required)
-- `IdMappingUpserted` (if mapping changes are operationally meaningful)
+- `IdMappingUpserted` (if operationally meaningful)
 
 ## Policy sketch
 | Caller | May |
 |--------|-----|
-| Verified peer | Deliver ingress to gateway only |
-| Gateway | Call owning services' **command/query** APIs per allow-list |
-| Gateway | MUST NOT write other services' DBs directly |
+| External peer | Reach isolator non-OMS-facing side only |
+| Isolator | Call owning services' command/query APIs per allow-list |
+| Isolator | MUST NOT write other services' DBs directly |
 ```
 
 ### 6.5 Ordinary domain service reminder
 
-For Mission / Task / Assignment / Track / Debrief, use the existing anatomy in `docs/MMA-001-principles.md` §4 and the Assignment/Task `SERVICE.md` examples. Still fill §6.1 so you do not accidentally build a gateway or adapter in disguise.
+For Mission / Task / Assignment / Track / Debrief, use `docs/MMA-001-principles.md` §4 and Assignment/Task `SERVICE.md`. Still fill §6.1.
 
 ### 6.6 Minimal contract stub (propose before coding)
-
-When schemas do not yet exist, open a design stub—do not invent production routes:
 
 ```markdown
 # Contract proposal: {{name}}
 
 ## Kind
-{{sensor_interface | platform_domain_service | system_gateway | domain_service}}
+{{sensor_interface | platform_domain_service | isolator | domain_service}}
+
+## OMS / UCI mapping
+{{Subsystem+Adapter | MAP platform entity | Isolator | Service}} /
+{{uci_gateway_capability | none}}
 
 ## Commands (intent)
 | Name | Issued by | Accepted by | Preconditions | Resulting event |
@@ -348,28 +396,30 @@ When schemas do not yet exist, open a design stub—do not invent production rou
 
 ## 7. Skill hook (what AIs must do)
 
-Before implementing any new capability:
-
 1. Complete **§6.1 Classification checklist**.
-2. Copy the matching **§6.2 / §6.3 / §6.4** template into `services/{{name}}/SERVICE.md` (or a design note if not scaffolding yet).
-3. If commands/events are new: update `schemas/` and OpenSpec **first** (`AGENTS.md`).
-4. Apply MMA-001 rules (ownership, state machine, outbox, correlation, health).
-5. Keep **operator-gateway** and **system gateway** as separate concepts in SPIFFE/policy docs.
+2. **Route to other standards** via `docs/standards-routing.md` (OMS / UCI / AMS GRA / A-GRA / product standards). Do not invent sensor or autonomy detail that those standards already own.
+3. Copy **§6.2 / §6.3 / §6.4** into `services/{{name}}/SERVICE.md` (or a design note).
+4. New commands/events → update `schemas/` and OpenSpec **first**.
+5. Apply MMA-001 (ownership, state machine, outbox, correlation, health).
+6. Keep **three separate “gateway-ish” words**:
+   - **Isolator** (OMS architecture boundary)
+   - **Gateway Capability** (UCI schema)
+   - **operator-gateway** (MAP identity)
 
 ## 8. Relationship to the illustrative service table
 
-`docs/service-responsibilities.md` lists domain-oriented names (including Platform and Sensor). Read them through this taxonomy:
-
-| Table row | Default kind |
-|-----------|--------------|
-| Platform Service | platform_domain_service |
-| Sensor Service | often **sensor_interface** (or a thin domain façade *plus* an interface—prefer two components) |
-| Mission / Assignment / Task / … | domain_service |
-| (missing today) System / OMS / C2 bridge | system_gateway — add explicitly when needed |
-| operator-gateway | identity ingress — **not** a row in the domain table |
+| Table row | Default MAP kind | OMS / UCI analogy |
+|-----------|------------------|-------------------|
+| Platform Service | `platform_domain_service` | ≠ OMS Platform |
+| Sensor Service | often `sensor_interface` | Subsystem (+ Adapter); split if also domain façade |
+| Mission / Assignment / Task / … | `domain_service` | Service-like ownership |
+| *(add when needed)* External / peer bridge | `isolator` | **Isolator** |
+| Comms message processor / product disseminator | Capability on Service/Subsystem (+ optional Isolator) | **UCI Gateway Capability** |
+| operator-gateway | identity ingress | not an OMS UoR |
 
 ## 9. Honesty beads (prototype limits)
 
-- This doc teaches boundaries; it does not yet ship reference sensor-interface or system-gateway code.
-- `services/platform-service/` remains a minimal availability scaffold for conformance demos.
-- External OMS/UCI/AMS GRA message catalogs are **out of scope** here; gateways adapt to them without copying those standards into MAP schemas wholesale.
+- Docs teach boundaries; this repo does not yet ship reference Isolator or Subsystem Adapter code.
+- `services/platform-service/` remains a minimal MAP availability scaffold.
+- Full UCI catalogs and AMS GRA MPU volumes stay out of tree; MAP adapts to them at Isolator/Capability boundaries without forking those standards into MAP schemas.
+- Earlier MAP drafts used “system gateway” for the Isolator role — that wording is retired here to stay faithful to OMS.

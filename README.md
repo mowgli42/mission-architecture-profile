@@ -18,7 +18,7 @@ The objective is not merely interoperability. It is to make the system understan
 
 | Layer | Role |
 |-------|------|
-| OMS / UCI / AMS GRA | Interoperability and external contracts |
+| OMS / UCI / AMS GRA | Interoperability contracts (OMS Mission Package UoRs; UCI messages; AMS GRA = **onboard** mission-system GRA) |
 | **MAP (this repo)** | Implementation rules, service patterns, state models, event contracts, operational observability |
 | Mission applications | Ground control, fleet management, sensor management, task management, operator workflows, debriefing |
 | Runtime infrastructure | Message bus, persistent state, event journal, telemetry, identity, audit, service lifecycle |
@@ -36,7 +36,9 @@ The objective is not merely interoperability. It is to make the system understan
 | Deliverable | Location | Status |
 |-------------|----------|--------|
 | Normative architecture specification (MMA-001+) | `docs/` | In progress |
-| Component taxonomy (sensor / platform / gateway) + AI templates | `docs/component-taxonomy.md` | Draft |
+| Component taxonomy (sensor / platform / Isolator; OMS-aligned) + AI templates | `docs/component-taxonomy.md` | Draft |
+| Standards routing (classify → OMS / UCI / AMS GRA / A-GRA / product stds) | `docs/standards-routing.md` | Draft |
+| UCI message map (own-platform vs Entity/Product; Opaque escape; tasking) | `docs/uci-message-map.md` | Draft |
 | OpenSpec requirements using Gherkin scenarios | `openspec/` | Initial |
 | JSON Schema definitions for service contracts and events | `schemas/` | Initial |
 | Reference service implementation | `reference-service/` | Stub |
@@ -48,10 +50,11 @@ The objective is not merely interoperability. It is to make the system understan
 ## Quick Start
 
 1. Read `docs/MMA-001-principles.md` (mandatory rules).
-2. Read `docs/component-taxonomy.md` if the capability touches sensors, platforms, or external systems — classify kind before scaffolding.
-3. Review service responsibilities and the standard service anatomy.
-4. Validate events against the schemas in `schemas/`.
-5. Use the AI Skill in `skills/` when generating new services.
+2. Read `docs/component-taxonomy.md` if the capability touches sensors, platforms, or Mission Package boundaries — classify kind (Subsystem/Adapter vs Isolator vs MAP platform entity) before scaffolding.
+3. Read `docs/standards-routing.md` after classification — open OMS / UCI / AMS GRA / A-GRA / product standards for sensor and autonomy detail instead of inventing it in MAP.
+4. Review service responsibilities and the standard service anatomy.
+5. Validate events against the schemas in `schemas/`.
+6. Use the AI Skill in `skills/` when generating new services.
 
 ## License
 MIT
