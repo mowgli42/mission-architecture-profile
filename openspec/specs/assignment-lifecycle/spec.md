@@ -21,4 +21,4 @@ The Assignment Service SHALL persist state and event atomically.
 - **GIVEN** an assignment in REQUESTED state
 - **WHEN** a valid TransitionAssignment command to ASSIGNED is accepted
 - **THEN** state becomes ASSIGNED
-- **AND** an AssignmentStateChanged event is written in the same transaction
+- **AND** a StateTransitioned event with entity type Assignment is written in the same transaction

@@ -294,7 +294,7 @@ mission management. Not a device driver. Not an Isolator.
 - `ListPlatformEvents`
 
 ## Events
-- `PlatformStateChanged` conforming to
+- `StateTransitioned` with `entity.type` `Platform`, conforming to
   `schemas/events/state-transition-event.schema.json`
 
 ## State machine

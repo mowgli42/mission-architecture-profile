@@ -1,159 +1,133 @@
 # MAP MCP Server — Design
 
-**Status**: Draft (design for Phase A). Gate: issue #13 (parent #6).
-**Audience**: an implementer who has only this repo and `docs/mcp-build-spec.md`.
-**Rule**: everything below is grounded in repo files. Anything not defined in the repo is listed in §13 as an open question and is not invented.
+**Status**: Phase A built. Phase B specified (build-ready, local mode now; production gated). Phase C specified but **GATED**.
+**Gate**: issue #13 (parent #6). **Settlement record**: `docs/mcp-spec-settlement.md` (finding IDs F*, proposed contracts P*, gate criteria G*).
+**Audience**: an implementer who has only this repo plus `docs/mcp-build-spec.md` (A), `docs/mcp-build-spec-phase-b.md`, `docs/mcp-build-spec-phase-c.md`.
+**Rule**: everything below is grounded in repo files. Anything not in the repo is a **proposed contract (P-n)** that must be added to the repo before the dependent phase. Nothing is invented (`AGENTS.md`).
 
 ## 1. Purpose and non-goals
 
-**Purpose.** Give AI coding agents interactive, read-only access to MAP's normative contracts, and let them check candidate artifacts against those contracts before writing code. This is the "interactive discovery, validation, and diagnostic" role in MMA-001 §5.
+**Purpose.** Give AI coding agents interactive, read-only access to MAP's normative contracts and pure checks (Phase A), read access to live service state (Phase B), and — only when gated criteria hold — a narrow path to *request* state transitions (Phase C). This is the "interactive discovery, validation, and diagnostic" role in MMA-001 §5.
 
-| In scope (Phase A) | Non-goals |
+| In scope | Non-goals |
 |---|---|
-| Serve repo specs, schemas, templates and state models | Owning or caching mission truth or any authoritative state |
-| Pure validation of caller-supplied payloads (event, envelope, actor, transition) | Connecting to services, SQLite stores, the outbox or the journal |
-| Reconstruction from caller-supplied events (`debrief.reconstruct`) | Issuing commands or mutating anything |
-| Structured, never-raising errors | Authenticating humans or agents (that is operator-gateway) |
-| | Replacing the Skill (MMA-001 §5: the Skill MUST work without MCP) |
-| | Inventing routes, event types or schemas (`AGENTS.md`) |
-| | Being the CI conformance gate (#18 owns that; tools may be reused there later) |
+| A: repo specs, schemas, templates, state models; pure validation; reconstruction from supplied events | Owning or caching mission truth or any authoritative state |
+| B: GET reads of live services; advisory preflight | Authenticating humans/agents (operator-gateway does) |
+| C (gated): transition *requests* with the owning service as sole decider | Authorizing anything, or recording approvals |
+| Structured, never-raising errors | Replacing the Skill (MMA-001 §5) |
+| | Inventing routes, event types, headers, schemas |
+| | Being the CI gate (#18) |
 
 ## 2. Placement in the component taxonomy
 
-Vocabulary is from `docs/component-taxonomy.md`. The MCP server is an **agent-facing adapter surface**. It is a read-only presentation of repo contracts plus pure functions. It matches none of the four kinds in the §4 decision tree:
+The MCP server is an **agent-facing adapter surface**: read-mostly presentation of contracts, plus pure functions, plus (B/C) a thin HTTP client. It matches none of the four kinds in `docs/component-taxonomy.md` §4 (steps 1–3 no; step 4 `domain_service` does not apply because it owns no authoritative data). **Q1 resolved: it stays a vocabulary entry, not a fifth kind.**
 
-| Decision-tree step | Answer for MCP server |
-|---|---|
-| 1. Talks to a device, sensor or effector? | No → not `sensor_interface` |
-| 2. Owns lifecycle of a managed platform entity? | No → not `platform_domain_service` |
-| 3. Isolates or translates to elements external to the Mission Package? | No → not `isolator` |
-| 4. Otherwise → `domain_service` | Not applicable. A `domain_service` owns authoritative data and this server owns none. |
-
-`docs/component-taxonomy.md` §2 lists it as a vocabulary row only; it is not a fifth kind (see §13 Q1).
-
-Distinctions that must be preserved, using the three "gateway-ish" words from the taxonomy:
-
-| Term | MCP server is it? | Why |
+| Term | Is the MCP server it? | Why |
 |---|---|---|
-| OMS **Isolator** | **No** | It is not a Mission Package boundary UoR and does no format, protocol or policy conversion toward external systems. |
-| UCI **Gateway Capability** | **No** | It is not a message processor or product disseminator and does not use the `GatewayCapability` / `GatewayCommand` family. |
-| SPIFFE **operator-gateway** (`docs/spiffe-identity.md`) | **No** | It does not authenticate callers, strip `X-Verified-Actor-*` headers or inject `VerifiedActorContext`. Phase B must go *through* the operator-gateway. |
-| OMS Subsystem, Adapter, Service, Platform | **No** | Not an OMS UoR. Do not call it a "gateway", and do not call it the MAP Platform Service. |
+| OMS **Isolator** | No | Not a Mission Package boundary UoR; no format/protocol conversion toward external systems. |
+| UCI **Gateway Capability** | No | Not a message processor or product disseminator. |
+| SPIFFE **operator-gateway** | No | Does not authenticate callers, strip `X-Verified-Actor-*` or inject `VerifiedActorContext`. Phases B/C go *through* ingress. |
+| OMS Subsystem/Adapter/Service/Platform | No | Not an OMS UoR. Never call it "gateway" or the MAP Platform Service. |
 
-It also never owns mission truth: every authoritative element stays with its owning service (Principle 1, Rule 1). This is the §6.1 checklist, filled in:
-
+§6.1 checklist:
 ```markdown
-- Proposed name: MAP MCP server (mcp/server.py)
-- Kind: none of the four (agent-facing adapter surface; see §13 Q1)
-- Optional schema role: none
-- OMS element analogy: none
-- Decision-tree step that matched: none (steps 1–3 no; step 4 not applicable — owns no authoritative data)
-- Authoritative data this component owns: none
-- Authoritative data this component must NEVER own: any Mission/Task/Assignment/Platform state, journal, outbox, actor identity
-- Upstream trust boundary: local MCP client over stdio (developer trust) in Phase A
+- Proposed name: MAP MCP server (mcp/server.py, map_mcp/)
+- Kind: none of the four (agent-facing adapter surface; vocabulary entry only)
+- Authoritative data owned: none. NEVER owned: Mission/Task/Assignment/Platform state, journal, outbox, actor identity, policy
+- Upstream trust boundary: A: local stdio (developer trust). B/C: MCP client over stdio; service calls via trusted ingress
 - Downstream consumers: AI coding agents / MCP clients
-- Correlation: Phase A emits no events, so none. Phase B: see §7.
-- Distinct from nearby kinds: not an Isolator, not a UCI Gateway Capability, not operator-gateway
+- Correlation: A none. B `X-Correlation-ID` header per read (D2). C explicit correlation_id + causation_id on every command
+- Distinct from: Isolator, UCI Gateway Capability, operator-gateway
 ```
 
 ## 3. Phased scope
 
-| Phase | Scope | Status |
-|---|---|---|
-| **A** | Read-only spec/contract discovery and pure validation over caller-supplied payloads. No network and no live stores. Implements the first part of issue #13 item 1 that is feasible against current contracts (envelope, actor, state-transition shapes). | **Build now** |
-| **B** | Read-only queries against live services, **only** via operator-gateway. | Not specified. Requires the live query surfaces and the identity decision (§13 Q4, Q5). |
-| **C** | Commands (state-changing). | **Out of scope.** |
+| Phase | Scope | Status | Gate |
+|---|---|---|---|
+| **A** | Read-only contract discovery, pure validation, reconstruction from supplied events. No network. | **Built** (PR #21) | none |
+| **B** | Read-only queries to live services (4 GET routes + advisory preflight). Tools registered only when configured. | **Specified.** *B-local* (loopback/direct) buildable now. *B-production* (via ingress with identity) needs B1–B4 | `docs/mcp-spec-settlement.md` §5 |
+| **C** | Transition *requests* (no creates in v1). Disabled by default, dry-run default. | **GATED**, specified for later build | G1–G10 |
 
-**Why Phase C is out of scope.**
-- Issue #13 gate: do not expand MCP as the primary workstream until the envelope, mission-thread and progress/auth baselines from sibling issues are stable. Automating unstable contracts would encode today's inconsistencies (§12).
-- Commands mutate authoritative state, and only the owning service decides validity (MMA-001 Rule 1, spiffe Rule A). Authorization granularity is unresolved (#9). Outbox and journal durability are unresolved (#10, #16).
-- Per `openspec/specs/mission-thread`, an AI recommendation must not become an authorization by acceptance alone. A command tool would risk exactly that conflation.
-- Reopen only when #13's gate is lifted by the maintainer.
+**Why C is gated.** #13 says not to expand MCP until envelope, mission-thread and progress/auth baselines are stable. Services today default correlation/causation to random UUIDs (F7), have no `command_id` (P5), authorize commands with `"*"` only (F5/F6, P6), cannot carry provenance (F10), and expose no event-read route to verify effects (P3). Commands mutate authoritative state, and only the owning service decides validity (MMA-001 Rule 1, spiffe Rule A). `mission-thread` forbids an AI recommendation becoming an authorization by acceptance alone.
 
-Issue #13 items 2–4 (CI checks, mission-thread evidence, Skill templates) are not part of this server's Phase A. Item 1's "ownership claims" is deferred (§13 Q3).
+Issue #13 items 2–4 (CI checks, mission-thread evidence, Skill templates) are not MCP-server scope. Item 1's "ownership claims" is deferred (Q3).
 
-## 4. Capability catalogue (Phase A)
+## 4. Capability catalogue — Phase A
 
-Service-name keys are `assignment`, `task` and `platform`. Aliases `assignment-service`, `task-service` and `platform-service` are accepted. The first three keys match the existing tool convention; `platform` is new. Every tool returns a dict: `{"ok": true, ...}` on success, otherwise the error object in §8. Exact signatures and shapes are in `docs/mcp-build-spec.md`.
+Service keys: `assignment`, `task`, `platform` (aliases `X-service`). Every tool returns `{"ok":true,...}` or the §8 error object. Exact signatures: `docs/mcp-build-spec.md`.
 
 ### 4.1 Tools
 
 | Tool | Input | Output (summary) | Backing |
 |---|---|---|---|
-| `list_services` | none | known services, with kind, SERVICE.md path, initial state | `docs/service-responsibilities.md` kinds; three `state_machine.py` modules |
-| `get_rules` | none | MMA-001 text | `docs/MMA-001-principles.md` |
+| `list_services` | — | services, kind, SERVICE.md path, initial state, states | state-machine modules |
+| `get_rules` | — | MMA-001 text | `docs/MMA-001-principles.md` |
 | `get_service_template` | `service_name` | SERVICE.md text | `services/<name>-service/SERVICE.md` |
-| `get_state_model` | `service_name` | states, initial state, transitions, terminal states | per-service `domain/state_machine.py` (`TRANSITIONS`, `INITIAL_STATE`) |
-| `get_event_schema` | `schema_name="state-transition"` | JSON Schema | allow-listed `schemas/**` files |
-| `list_contracts` | none | allow-listed resource URIs and descriptions | the resource allow-list (§4.2) |
-| `validate_transition` | `service_name`, `current_state`, `target_state` | `valid`, reason code, allowed targets | per-service `TRANSITIONS` via `services/common/state_machine.assert_allowed_transition` |
-| `validate_envelope` | `event_json` | `valid`, error detail | `schemas/common/event-envelope.schema.json` via `services/common/schema_validation.build_event_schema_validator` |
-| `validate_actor` | `actor_json` | `valid`, error detail | `schemas/common/actor-context.schema.json` via the same module |
-| `validate_state_transition_event` | `event_json`, `service_name=None` | `valid`, error detail; with `service_name`, also checks `transition.from→to` | `schemas/events/state-transition-event.schema.json`, plus `TRANSITIONS` |
-| `reconstruct_entity` | `entity_id`, `events_json`, `as_of=None`, `entity_type=None` | entity state, evidence, causal links, external causation refs | `debrief/reconstruct.py::reconstruct_from_events` |
+| `get_state_model` | `service_name` | states, initial, terminal, transitions | `TRANSITIONS`, `INITIAL_STATE` |
+| `get_event_schema` | `schema_name="state-transition"` | JSON Schema | allow-listed `schemas/**` |
+| `list_contracts` | — | allow-listed resource URIs | resource allow-list |
+| `validate_transition` | `service_name`, `current_state`, `target_state` | `valid`, reason code, allowed targets | `TRANSITIONS` + `assert_allowed_transition` |
+| `validate_envelope` | `event_json` | `valid`, `error_detail` | `event-envelope.schema.json` |
+| `validate_actor` | `actor_json` | `valid`, `error_detail` | `actor-context.schema.json` |
+| `validate_state_transition_event` | `event_json`, `service_name=None` | schema + optional transition check | `state-transition-event.schema.json` + `TRANSITIONS` |
+| `reconstruct_entity` | `entity_id`, `events_json`, `as_of=None`, `entity_type=None` | entity, evidence, causal links | `debrief/reconstruct.py` |
 
-### 4.2 Resources (URI scheme `map://`, allow-list only)
+Known behavior (F3): service-emitted creation events carry `transition.from="NONE"`, which `validate_state_transition_event(service_name=…)` currently reports as `UNKNOWN_CURRENT_STATE`. Planned additive fix is in the settlement doc (RECOMMENDED).
 
-| URI | Backing file | MIME |
+### 4.2 Resources (`map://`, allow-list only)
+
+| URI | Backing | MIME |
 |---|---|---|
-| `map://docs/mma-001` | `docs/MMA-001-principles.md` | text/markdown |
-| `map://docs/mma-002` | `docs/MMA-002-mission-thread-architecture.md` | text/markdown |
-| `map://docs/component-taxonomy` | `docs/component-taxonomy.md` | text/markdown |
-| `map://docs/service-responsibilities` | `docs/service-responsibilities.md` | text/markdown |
-| `map://docs/spiffe-identity` | `docs/spiffe-identity.md` | text/markdown |
-| `map://docs/standards-routing` | `docs/standards-routing.md` | text/markdown |
-| `map://docs/uci-message-map` | `docs/uci-message-map.md` | text/markdown |
+| `map://docs/{name}`, name ∈ `mma-001`, `mma-002`, `component-taxonomy`, `service-responsibilities`, `spiffe-identity`, `standards-routing`, `uci-message-map` | `docs/<file>` | text/markdown |
 | `map://skill/map-skill` | `skills/map-skill.md` | text/markdown |
-| `map://schemas/{name}` | `name` ∈ `event-envelope`, `actor-context` (`schemas/common/`); `state-transition-event`, `mission-event` (`schemas/events/`); `service-contract` (`schemas/contracts/`) | application/json |
+| `map://schemas/{name}`, name ∈ `event-envelope`, `actor-context`, `state-transition-event`, `mission-event`, `service-contract` | `schemas/**` | application/json |
 | `map://services/{service}/service-md` | `services/<service>-service/SERVICE.md` | text/markdown |
-| `map://services/{service}/state-model` | generated from `TRANSITIONS` / `INITIAL_STATE` | application/json |
-| `map://openspec/{capability}` | `openspec/specs/<capability>/spec.md`, `capability` ∈ the immediate subdirectories of `openspec/specs/` that contain `spec.md` | text/markdown |
+| `map://services/{service}/state-model` | generated from `TRANSITIONS`/`INITIAL_STATE` | application/json |
+| `map://openspec/{capability}` | `openspec/specs/<capability>/spec.md` | text/markdown |
 
-A listed file that is missing returns `CONTRACT_FILE_MISSING` and does not break the server.
+Missing file → `CONTRACT_FILE_MISSING`. Q9: `standards-routing` and `uci-message-map` are described in `list_contracts` as "reference; subject to #12".
 
-### 4.3 Prompts (text built from repo files; no invented content)
+### 4.3 Prompts
 
-| Prompt | Args | Purpose |
-|---|---|---|
-| `classify_component` | `name`, `description` | Embeds the taxonomy §4 decision tree and the §6.1 checklist, and asks the agent to fill it. |
-| `new_service_workflow` | `service_name` | Embeds the 10-step "Before Implementing a Service" workflow from `skills/map-skill.md`. |
-| `review_event_payload` | `event_json` | Instructs the agent to call `validate_envelope`, `validate_state_transition_event` and `reconstruct_entity`, and to report results without asserting more than the tools returned. |
+`classify_component(name, description)` (taxonomy §4 tree + §6.1 checklist), `new_service_workflow(service_name)` (10-step skill workflow), `review_event_payload(event_json)` (calls validators; reports only what tools returned).
 
-## 5. Contracts and schemas used
+## 5. Contracts used
 
 | Path | Use |
 |---|---|
 | `schemas/common/event-envelope.schema.json` | `validate_envelope` |
-| `schemas/common/actor-context.schema.json` | `validate_actor` (also `$ref`'d by the event schemas) |
-| `schemas/events/state-transition-event.schema.json` | `validate_state_transition_event`, `get_event_schema` default |
-| `schemas/events/mission-event.schema.json` | served as a schema resource only; no Phase A validator tool (§13 Q6) |
-| `schemas/contracts/service-contract.schema.json` | served as a schema resource only |
-| `services/common/schema_validation.py` | `build_event_schema_validator(schema_path)`; `EventSchemaValidationError` |
-| `services/common/state_machine.py` | `assert_allowed_transition`; `InvalidTransitionError` |
-| `services/{assignment-service,task-service,platform-service}/src/*/domain/state_machine.py` | `TRANSITIONS`, `INITIAL_STATE` |
+| `schemas/common/actor-context.schema.json` | `validate_actor` |
+| `schemas/events/state-transition-event.schema.json` | `validate_state_transition_event` |
+| `schemas/events/mission-event.schema.json`, `schemas/contracts/service-contract.schema.json` | resources only (Q6) |
+| `services/common/schema_validation.py`, `state_machine.py` | validators, transition check |
+| `*/domain/state_machine.py` | `TRANSITIONS`, `INITIAL_STATE` |
 | `debrief/reconstruct.py` | `reconstruct_from_events` |
-| `docs/spiffe-identity.md`, `services/common/identity.py` | Phase B identity rules (reference only; Phase A does not import `identity.py`) |
+| `services/*/main.py` (as an HTTP contract only) | B/C route shapes (§14, §15). MCP never imports service `main.py` |
+| `docs/spiffe-identity.md`, `policies/*.yaml`, `services/common/{identity,policy}.py` | B/C identity rules (reference; MCP does not import them) |
 
-## 6. Authn / authz
+## 6. Authn / authz (all phases)
 
 | Mode | Rule |
 |---|---|
-| **Phase A, stdio** | The caller is the local process that launched the server. This is developer trust, with no identity claims made or accepted. Phase A has no state-changing operations, so no authorization decisions arise. The server MUST NOT fabricate an actor. |
-| **Phase B** | Calls to live services MUST go through the `operator-gateway` SPIFFE ID (`spiffe://<trust-domain>/map/operator-gateway`). `policies/{assignment,task,platform}-service.yaml` allow it `"*"`; `debrief-service` is the read-only identity (`get_assignment`, `list_assignment_events`, `get_task`, `list_task_events`, `get_platform`). An MCP read path should get a read-only allow-list, not `"*"` (§13 Q4). |
-| **Header forging** | The server MUST NOT set or forward `X-Verified-Actor-Id` / `X-Verified-Actor-Kind`. Those headers are a local/test stand-in only (`services/common/identity.py`), and production ingress strips them. |
-| **Actor provenance (Rule D)** | Any actor on an event comes from the verified peer identity or the gateway-resolved principal, never from the request body or tool arguments. A tool must not accept an `actor` argument that is then written anywhere as a verified actor. In Phase A the `actor` objects the validators see are caller-supplied *data under test*, not identity. |
-| **Default deny** | Phase B inherits Rule B: an ID not explicitly allowed is rejected with 403. |
+| **A, stdio** | Developer trust; no identity claims; no authorization decisions. MUST NOT fabricate an actor. |
+| **B** | Reads go to a configured service base URL. In *loopback* mode (local reference services) there is no identity; service GETs are unauthenticated today (F5). In *gateway* mode the MCP connects to the trusted ingress, which authenticates the MCP as its own principal and injects `VerifiedActorContext`. The MCP sends **no identity headers**. The principal is a **read-only** principal, not the `"*"` operator-gateway grant (D1: `spiffe://prod.mission.example/map/mcp-reader`; P2). |
+| **C (gated)** | Same ingress path with a **separate `ai_agent` principal**; services authorize by **named command operations** (P6), and the owning service decides state validity. The MCP's own env allow-list is a local safety filter, not authorization. |
+| **Header forging** | MUST NOT set or forward `X-Verified-Actor-Id`/`-Kind`; enforced by a client wrapper and a grep test. |
+| **Actor provenance (Rule D)** | Actor on events comes from the verified peer/gateway principal, never tool arguments or bodies. No tool accepts `actor`. |
+| **Default deny** | A missing policy file is an empty deny-all policy (`load_service_policy`). |
 
-Whether the MCP process gets its own SPIFFE ID or sits behind operator-gateway is not defined in the repo (§13 Q4). Do not invent a SPIFFE ID or path for it.
+## 7. Correlation
 
-## 7. Correlation (Phase B note)
+| Phase | Behavior |
+|---|---|
+| A | No events; none. |
+| B | Every live read sends `X-Correlation-ID` (D2). The MCP reuses the caller's `correlation_id` argument if given, else generates a uuid4. It is logged to stderr and returned in `read.correlation_id`; services echo it on the response (P4). |
+| C | Every command sends `correlation_id` and `causation_id` in the body (fields that exist today). Services default these to random UUIDs when omitted (F7), which breaks the causal chain, so the MCP always sends explicit values. Executing (`dry_run=false`) requires an explicit `causation_id` and never fabricates one. |
 
-Phase A emits no events. For Phase B, any outbound query should carry a `correlation_id` (Principle 3). The mechanism is undefined (§13 Q5).
+## 8. Error handling (Phase A; B/C add codes in §14.4, §15.4)
 
-## 8. Error handling
-
-- Every tool wraps its body so no exception propagates. Failures return the structured object below. Tracebacks are never returned, and are logged to **stderr** only (stdout is the stdio protocol channel, so no `print`).
-- Validation *failure* is a successful call: `{"ok": true, "valid": false, ...}`. Errors are for bad calls, not bad payloads.
+- Tools never raise. Tracebacks go to stderr only (stdout is the stdio channel).
+- Validation *failure* is success: `{"ok":true,"valid":false}`. Errors are for bad calls.
 
 ```json
 {"ok": false, "error": {"code": "UNKNOWN_SERVICE", "message": "...", "details": {"allowed": ["assignment","task","platform"]}}}
@@ -161,68 +135,155 @@ Phase A emits no events. For Phase B, any outbound query should carry a `correla
 
 | Code | Trigger |
 |---|---|
-| `UNKNOWN_SERVICE` | `service_name` not in `assignment`, `task`, `platform` (after alias normalization) |
-| `UNKNOWN_SCHEMA` | `schema_name` not allow-listed |
-| `UNKNOWN_RESOURCE` | URI or template parameter not allow-listed |
-| `MALFORMED_JSON` | `json.loads` failed |
-| `INVALID_INPUT` | wrong JSON type (e.g. events not a list, event not an object), empty or oversized argument |
-| `PAYLOAD_TOO_LARGE` | size limit exceeded |
-| `CONTRACT_FILE_MISSING` | allow-listed backing file absent |
-| `INTERNAL_ERROR` | anything unexpected (generic message, no traceback) |
-
-Size limits are in the build spec. Defaults: 1 MiB per JSON argument, 10,000 events, 128-char identifiers.
+| `UNKNOWN_SERVICE` / `UNKNOWN_SCHEMA` / `UNKNOWN_RESOURCE` | name not allow-listed |
+| `MALFORMED_JSON` | `json.loads` failed (payload not echoed) |
+| `INVALID_INPUT` | wrong type, empty, bad `as_of` |
+| `PAYLOAD_TOO_LARGE` | limit exceeded (1 MiB JSON, 10,000 events, 128-char names) |
+| `CONTRACT_FILE_MISSING` | allow-listed file absent |
+| `INTERNAL_ERROR` | unexpected; generic message |
 
 ## 9. Validation
 
-- **Schema validation** reuses `services/common/schema_validation.build_event_schema_validator`. It already resolves the `../common/actor-context.schema.json` `$ref`, and the same relative `$ref` resolves for the envelope and mission-event schemas. Do not copy the registry logic. The validator raises `EventSchemaValidationError` with one joined message; the tools return it in `error_detail`.
-- **Transition validation** reuses each service's `TRANSITIONS` and `services.common.state_machine.assert_allowed_transition`. **No transition table may be duplicated** in `mcp/` or `map_mcp/`.
-- `validate_state_transition_event` with `service_name` checks `transition.from → transition.to`. It does **not** infer the service from `entity.type`, because no entity-type→service mapping is defined (§13 Q2).
-- Validators do not enable JSON Schema `format` checking (§12). The server must say so in tool output (`"format_checked": false`) and must not claim `uuid` or `date-time` conformance.
-- `reconstruct_entity` does not schema-validate input. It reports `evidence` (gaps, duplicates, missing fields) as `reconstruct_from_events` computes it, and always passes `evidence.incomplete` through (Principle 5).
+- Schema validation reuses `build_event_schema_validator` (resolves actor `$ref`). Do not copy registry logic.
+- Transition validation reuses `TRANSITIONS` and `assert_allowed_transition`. **No transition table may be duplicated** in `mcp/` or `map_mcp/`.
+- `service_name` is explicit (Q2). Never inferred from `entity.type`.
+- Validators report `format_checked:false` (Q8). `reconstruct_entity` passes `evidence.incomplete` through unabridged.
 
 ## 10. Security
 
 | Concern | Control |
 |---|---|
-| Path traversal | Resources and `get_*` tools map **names → fixed paths** from an in-code allow-list. Arbitrary paths, `..`, absolute paths and URI-encoded forms are never joined to the filesystem. Input not exactly in the allow-list → `UNKNOWN_RESOURCE` / `UNKNOWN_SERVICE` / `UNKNOWN_SCHEMA`. The `openspec/{capability}` name additionally must match `^[a-z0-9][a-z0-9-]*$` before the directory listing is consulted. |
-| Secrets | Never read `.env`, `*.pem`, `*.key` or `policies/` (not allow-listed). `AGENTS.md` prohibits committing keys. |
-| Write access | None. No file writes, no subprocesses, no network, no DB. |
-| Resource exhaustion | Size and count limits (§8). Files over the cap are refused. |
-| Untrusted input | Caller JSON is data only (never `eval`ed, never used as a path). Reconstruction output is serialized from dataclasses, not echoed raw. |
-| stdout hygiene | Nothing but the MCP protocol on stdout. |
+| Path traversal | Names → fixed paths from an in-code allow-list; `openspec/{capability}` must match `^[a-z0-9][a-z0-9-]*$`. |
+| Secrets | Never read `.env`, `*.pem`, `*.key`, `policies/`. TLS file paths (B/C) come from env and are never logged, echoed or served. |
+| Write/network | A: none. B: GET to configured base URLs only. C: POST only to the 3 transition routes, only when enabled. |
+| Resource exhaustion | Size/count limits (A §8; B/C response and timeout limits). |
+| SSRF | Base URLs only from env, validated at startup; tool args never contain URLs or paths. No redirects followed. |
+| stdout hygiene | Only the MCP protocol on stdout. |
 
 ## 11. Testing approach
 
-- **pytest, direct**: call the pure tool functions in `map_mcp/` (no SDK needed) for the happy path, every error code, size limits and allow-list rejection.
-- **In-process MCP client**: build the server via `build_server()` and list tools, resources and prompts, then call a tool through the SDK. Use FastMCP's async `list_tools` / `call_tool`, or the SDK's in-memory client session helper (verify against the pinned `mcp` 1.x). Drive async code with `asyncio.run`, so no extra plugin is required.
-- **Bootstrap test**: subprocess `python mcp/server.py` from the repo root with no `PYTHONPATH`, and assert a clean stdio `initialize`. Repeat from another cwd.
-- **OpenSpec**: Gherkin scenarios in `openspec/specs/mcp-server/spec.md`. Each scenario maps to ≥1 test. Spec and code must agree (`AGENTS.md`: do not edit scenarios to a hoped-for future).
-- Verify per `AGENTS.md` "Spec / schema" row: matching scenario true, JSON Schema validates.
+- **A**: direct pure-function tests, in-process MCP client, bootstrap subprocess test, one test per OpenSpec scenario.
+- **B**: `httpx.MockTransport` for error mapping; the real service apps via `create_app(db_path=tmp, sink=JsonlFileSink(tmp))` and Starlette `TestClient` (an `httpx.Client`) injected per service. No external network; loopback sockets only if a test explicitly needs them.
+- **C**: the same, plus negative tests that the safety rules hold.
+- Services run `app = create_app()` at import and create `var/` under cwd (F12). Tests set the `*_SERVICE_DB`/`*_SERVICE_SINK` env first.
+- Tests must not depend on `tests/conformance/test_conformance.py` (F11).
 
-## 12. Known repo issues relevant to MCP (checked on `main` @ 2c80b66)
+## 12. Known repo issues relevant to MCP (checked on `main` @ dc62d00)
 
-| Issue | Evidence |
+| Issue | Evidence / status |
 |---|---|
-| `mcp/server.py` fails on start without `PYTHONPATH` | Imports `assignment_service` on line 4, before the `sys.path` inserts on lines 9–10 → `ModuleNotFoundError`. |
-| No platform model in the current server | `get_state_model` / `validate_transition` only know `assignment` and `task`; `services/platform-service/.../domain/state_machine.py` exists. |
-| Stale conformance test | `tests/conformance/test_conformance.py` fails collection: imports `assignment_service.application`, which #19 removed. The other 18 conformance + debrief tests pass. |
-| `event_type` naming conflict | Schema fixes `const "StateTransitioned"` and all three `main.py` emit it; assignment/task `SERVICE.md` and `openspec/specs/assignment-lifecycle` say `AssignmentStateChanged` / `TaskStateChanged` (§13 Q7). |
-| Format checking off | `build_event_schema_validator` passes no `format_checker`; uuid/date-time are unchecked. |
-| Python version drift | `IMPLEMENTATION-README.md` says 3.12; this spec targets 3.13. |
-| No machine-readable ownership registry | Ownership is prose in `SERVICE.md` / `docs/service-responsibilities.md`; blocks #13 "ownership claims". |
+| Bootstrap, platform model | **Fixed** in Phase A (`map_mcp/`). |
+| Stale conformance test | `tests/conformance/test_conformance.py` fails collection (#19 removed its imports). #18. |
+| `event_type` naming | **Settled** → `StateTransitioned` (F1). SERVICE.md/spec aligned. |
+| Creation events `from:"NONE"` | F3. |
+| Policy shadowing of `"*"` | F6 (`is_allowed`). |
+| GET routes unguarded; no event-list routes | F4, F5. |
+| No `command_id`; random default correlation/causation | F7. |
+| Format checking off | Q8, #18. |
+| `get_event_schema` alias echo | F15. |
+| SERVICE.md claims lifecycle endpoints not visible in `main.py` | F9. |
+| Python version drift | `IMPLEMENTATION-README.md` 3.12 vs spec 3.13. |
+| No ownership registry | Q3. |
 
-Checked and fine: `build_event_schema_validator` compiles `event-envelope`, `mission-event` and `actor-context` and resolves the actor `$ref` for each. `debrief/` has no `__init__.py`; `from debrief.reconstruct import …` works as a namespace package once the repo root is on `sys.path`.
+## 13. Resolutions (was: open questions) and Decisions for Toby
 
-## 13. Open questions for the maintainer
+| Q | Resolution | Status |
+|---|---|---|
+| Q1 | Vocabulary entry only. | RECOMMENDED |
+| Q2 | No authoritative mapping; keep `service_name` explicit; any future inference via `producer`. | RECOMMENDED |
+| Q3 | Defer ownership registry (schema first). | RECOMMENDED |
+| Q4 | B: `spiffe://prod.mission.example/map/mcp-reader` (read ops only). C: `spiffe://prod.mission.example/map/mcp-agent` (`ai_agent`, named transition ops). | **DECIDED (D1)** |
+| Q5 | Read set = 4 GETs. `X-Correlation-ID` header, reused or generated per call, echoed by services. | **DECIDED (D2)** |
+| Q6 | No mission-event validator now; shape-only later if wanted, no event-type allow-list. | RECOMMENDED |
+| Q7 | `StateTransitioned`. | SETTLED-FROM-EVIDENCE |
+| Q8 | Leave off; #18 owns. | RECOMMENDED |
+| Q9 | Serve stable docs; mark routing/UCI docs "subject to #12". | RECOMMENDED |
 
-| # | Question |
+**Decisions recorded** (settlement doc §6, Toby 2026-12-16): D1 dedicated read-only identity for B, separate AI-agent identity for C; D2 `X-Correlation-ID` on reads; D3 `command_id` is a machine-generated idempotency key deduped by services; D4 Phase C v1 = transitions only. Still open: P7 approval linkage (#9).
+
+## 14. Phase B design — live reads
+
+### 14.1 Tools (exact signatures in `docs/mcp-build-spec-phase-b.md`)
+
+| Tool | Upstream | Notes |
+|---|---|---|
+| `get_assignment(assignment_id)` | `GET /assignments/{assignment_id}` | policy op name `get_assignment` |
+| `list_assignments(asset_id=None, limit=100)` | `GET /assignments[?asset_id=]` | no paging upstream → client cap (F14); no policy op exists yet (P2) |
+| `get_task(task_id)` | `GET /tasks/{task_id}` | `get_task` |
+| `get_platform(platform_id)` | `GET /platforms/{platform_id}` | `get_platform` |
+| `preflight_transition(service_name, entity_id, target_state)` | one GET + local `TRANSITIONS` | **advisory** only; returns `current_version` for a later request |
+| `get_live_config()` | none | mode, configured services, limits; no secrets, no network |
+
+Live tools are registered **only** when `MAP_MCP_LIVE_MODE` ≠ `off` (default `off`), so the default tool list equals Phase A. There are no event-list tools until P3 exists.
+
+### 14.2 Identity / authn / authz path
+`MCP client → map_mcp (stdio) → [ingress: authenticates MCP principal, injects VerifiedActorContext] → service GET → policy op get_*`. Today (reference code) the service GETs perform no check; production-readiness criteria B1–B4 in the settlement doc close that. In loopback mode the MCP connects straight to the reference service.
+
+### 14.3 Read-only enforcement
+The HTTP wrapper allows method `GET` only, rejects any header name starting `x-verified-actor`, builds paths only from fixed templates with `quote(id, safe="")`, and never follows redirects. Tests assert each of these, and a grep test asserts the string `X-Verified-Actor` is absent from `map_mcp/`.
+
+### 14.4 Error mapping from HTTP
+
+| Upstream | MCP code |
 |---|---|
-| Q1 | `docs/component-taxonomy.md` §2 now has a vocabulary row for the MCP server. Should "agent-facing adapter surface" become a formal kind in the §4 decision tree, or stay a vocabulary entry? |
-| Q2 | Is there an authoritative `entity.type` → owning-service mapping (e.g. `Assignment` → assignment)? Needed to validate transitions without a `service_name` argument. |
-| Q3 | Issue #13 item 1 asks to validate "ownership claims". No machine-readable ownership registry exists, only prose in SERVICE.md and `docs/service-responsibilities.md`. Should one be defined (schema first) before a tool is built? |
-| Q4 | Phase B identity: does the MCP server sit behind operator-gateway (which has `"*"` in every policy file) or get its own SPIFFE ID with a read-only allow-list like `debrief-service`? Note `load_service_policy` returns an empty deny-all policy for a missing file. |
-| Q5 | Phase B read surface: the services expose `GET /assignments/{assignment_id}`, `GET /assignments`, `GET /tasks/{task_id}`, `GET /platforms/{platform_id}`. Which should MCP read, and how is `correlation_id` propagated on queries? |
-| Q6 | Should `mission-event.schema.json` get a validator tool? Its `event_type` is free-form, and which types exist is undefined. |
-| Q7 | Canonical `event_type`: the state-transition schema fixes `const "StateTransitioned"`, but Assignment/Task SERVICE.md name `AssignmentStateChanged` / `TaskStateChanged`. Which wins? |
-| Q8 | Should `format` checking (uuid, date-time) be enabled in `schema_validation.py`, and would that be a #18 change? |
-| Q9 | Which docs (MMA-002, standards-routing, uci-message-map) are stable enough to serve as resources while #12 (standards revision manifest) is open? |
+| 200 + valid shape | success |
+| 200 non-JSON / missing `<id>`,`status`,`version` / id mismatch / not an object | `UPSTREAM_BAD_RESPONSE` |
+| 404 | `NOT_FOUND` |
+| 401 | `UPSTREAM_UNAUTHENTICATED` |
+| 403 | `UPSTREAM_FORBIDDEN` |
+| 422 | `UPSTREAM_ERROR` (details.status only) |
+| other 4xx / 5xx | `UPSTREAM_ERROR` |
+| connect error / DNS | `UPSTREAM_UNAVAILABLE` |
+| timeout | `UPSTREAM_TIMEOUT` |
+| body > 1 MiB | `RESPONSE_TOO_LARGE` |
+| service not configured | `UPSTREAM_NOT_CONFIGURED` |
+
+Details carry `service`, `status`, `mcp_request_id` — never upstream body text or headers.
+
+### 14.5 Provenance and freshness
+Every success includes `read.{upstream, route, retrieved_at, mcp_request_id, consistency:"point_in_time_read"}`. The record is the owning service's answer at that instant; the MCP asserts nothing more and caches nothing.
+
+## 15. Phase C design — commands (GATED)
+
+### 15.1 Tools (exact signatures in `docs/mcp-build-spec-phase-c.md`)
+
+| Tool | Upstream |
+|---|---|
+| `request_transition(service_name, entity_id, to_state, expected_version, reason, command_id, correlation_id=None, causation_id=None, dry_run=True)` | `POST /assignments/{id}/transitions`, `POST /tasks/{id}/transitions`, `POST /platforms/{id}/transitions` |
+
+Registered only when `MAP_MCP_COMMANDS_ENABLED=true` **and** Phase B is configured. v1 has **no create tools**. The tool name says "request": the MCP requests; the owning service decides.
+
+### 15.2 Authorization path
+`request → local filter (MAP_MCP_COMMAND_ALLOW "service:to_state") → advisory preflight → ingress (MCP's ai_agent principal) → service policy named op (P6) → service state machine + expected_version`. Only the last two authorize. A local-filter pass is never reported as authorization.
+
+### 15.3 Idempotency, conflicts, retries
+- `command_id` (D3) is a uuid4 idempotency key: caller-supplied or MCP-generated, never typed by a person, always returned. It is sent once P5 exists; the service then returns the original result on replay.
+- `expected_version` is **required** (no default, no "force"). Optimistic concurrency is enforced by the service.
+- **Never auto-retry a POST.** Timeout/connection loss after send → `OUTCOME_UNKNOWN`, with instruction to `get_*` and compare `version` and `status`. A retry of an applied transition without P5 returns 409.
+- Stale preflight (`expected_version` ≠ current) → `CONFLICT_VERSION` with no POST.
+
+### 15.4 Error mapping
+
+| Upstream | MCP code |
+|---|---|
+| 200 | success (`executed:true`, upstream body verbatim) |
+| 401/403 | `UPSTREAM_UNAUTHENTICATED` / `UPSTREAM_FORBIDDEN` |
+| 404 | `NOT_FOUND` |
+| 409 on transition route | `CONFLICT_VERSION` (+ best-effort `details.current` from a GET) |
+| 422, string detail | `TRANSITION_REJECTED` |
+| 422, list detail | `UPSTREAM_VALIDATION` |
+| timeout / reset / 5xx after send | `OUTCOME_UNKNOWN` |
+| local allow-list miss | `COMMAND_NOT_PERMITTED` |
+| disabled | tool not registered |
+
+### 15.5 Provenance — AI never becomes authorization
+- The MCP issues *requests* only. Events record the verified actor (`actor.kind` = `ai_agent`), so AI-initiated changes are distinguishable today (F10).
+- The MCP sets **no** `provenance` and has no `actor` argument. P8 constrains provenance to the envelope enum.
+- There is **no** approve/authorize/consent/record-decision tool. A human determination is a separate event with `fact_kind=human_approved_determination`, produced by its own authorized path (P7, #9). Acceptance of a request never counts as approval.
+- Responses state `"authorization":"decided_by_owning_service"` and never say "approved".
+
+### 15.6 Never exposed
+Actor/identity arguments or headers; raw HTTP or arbitrary URL/path passthrough; `force`/skip-version; batch commands; create/delete; outbox, journal or policy access; replay/redispatch; choosing base URL; setting provenance; approval tools.
+
+### 15.7 Read-only enforcement for the rest
+Phase A/B tools stay read-only regardless of the C flag. The HTTP wrapper permits POST only via `request_transition`'s internal call to the fixed transition templates.
