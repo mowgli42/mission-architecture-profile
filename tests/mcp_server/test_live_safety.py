@@ -124,7 +124,7 @@ def test_no_actor_parameter_and_no_transitions_copy(monkeypatch):
 def test_default_mode_exposes_only_phase_a_tools(monkeypatch):
     monkeypatch.delenv("MAP_MCP_LIVE_MODE", raising=False)
     names = {t.name for t in asyncio.run(build_server().list_tools())}
-    assert len(names) == 11 and "get_task" not in names
+    assert len(names) == 15 and "get_task" not in names
 
 
 def test_real_service_echoes_correlation_id(tmp_path):

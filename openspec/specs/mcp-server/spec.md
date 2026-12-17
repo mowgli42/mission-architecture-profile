@@ -106,6 +106,23 @@ The server SHALL NOT write files, issue commands, query live stores directly, or
 - **WHEN** a client lists tools
 - **THEN** none accepts an `actor` argument or performs a state-changing command unless the Phase C gate is satisfied and commands are enabled
 
+### Requirement: Contract consistency checks
+The server SHALL expose the service contracts (`contracts/`) read-only and SHALL check message consistency with the same linter CI runs (`map_contracts.lint`), never a second implementation.
+
+#### Scenario: Whole-system check
+- **WHEN** a client calls `check_contract_compatibility` with no arguments
+- **THEN** it returns the same findings as `python scripts/lint_contracts.py`
+
+#### Scenario: Draft contract checked before a PR
+- **GIVEN** a draft contract for a new consumer that requires a field no producer sends
+- **WHEN** a client calls `lint_contract_draft`
+- **THEN** the result is `valid: false` with C006 naming the producer and field
+- **AND** nothing under `contracts/` changes
+
+#### Scenario: Only allow-listed contract files
+- **WHEN** a client asks for a contract id that is not a directory under `contracts/` (e.g. `../AGENTS`)
+- **THEN** the error code is `UNKNOWN_CONTRACT`
+
 ## Phase B — live reads
 
 ### Requirement: Live tools are opt-in

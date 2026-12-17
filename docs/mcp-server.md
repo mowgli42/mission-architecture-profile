@@ -71,6 +71,10 @@ Service keys: `assignment`, `task`, `platform` (aliases `X-service`). Every tool
 | `validate_actor` | `actor_json` | `valid`, `error_detail` | `actor-context.schema.json` |
 | `validate_state_transition_event` | `event_json`, `service_name=None` | schema + optional transition check | `state-transition-event.schema.json` + `TRANSITIONS` |
 | `reconstruct_entity` | `entity_id`, `events_json`, `as_of=None`, `entity_type=None` | entity, evidence, causal links | `debrief/reconstruct.py` |
+| `list_service_contracts` | — | contracts with produces / consumes / endpoints, lint finding count | contracts/*/CONTRACT.md via map_contracts.lint |
+| `get_service_contract` | `contract_id` (an id, data-dictionary or README) | parsed front matter + Markdown body | allow-listed contracts/** |
+| `check_contract_compatibility` | `producer=None, consumer=None` | compatible, findings (rule C001–C014) | map_contracts.lint (all, or one producer → consumer pair) |
+| `lint_contract_draft` | `contract_markdown` | valid, findings for the draft and for contracts it breaks | map_contracts.lint over a temp copy; repo untouched |
 
 Known behavior (F3): service-emitted creation events carry `transition.from="NONE"`, which `validate_state_transition_event(service_name=…)` currently reports as `UNKNOWN_CURRENT_STATE`. Planned additive fix is in the settlement doc (RECOMMENDED).
 
