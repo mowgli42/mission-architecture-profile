@@ -41,13 +41,16 @@ class ServicePolicy:
         )
 
     def is_allowed(self, operation: str, actor_id: str) -> bool:
-        # Wildcard support
-        if "*" in self.operation_allowlists.get(operation, frozenset()) or "*" in self.operation_allowlists.get("*", frozenset()):
-            return True
-        allowed = self.operation_allowlists.get(operation) or self.operation_allowlists.get("*")
+        # Grants for the named operation and the "*" operation are a union: listing an
+        # operation for one actor must never revoke another actor's "*" grant.
+        # Default deny: no matching grant (or no policy entries at all) -> False.
+        allowed = self.operation_allowlists.get(operation, frozenset()) | self.operation_allowlists.get(
+            "*", frozenset()
+        )
         if not allowed:
             return False
-        if actor_id in allowed:
+        # An allow entry whose id is "*" admits any authenticated actor.
+        if "*" in allowed or actor_id in allowed:
             return True
         # Allow short-name match for SPIFFE IDs
         if actor_id.startswith("spiffe://"):

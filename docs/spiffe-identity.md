@@ -27,6 +27,7 @@ spiffe://<trust-domain>/map/<service-name>[/<instance-or-role>]
 | Task Service | `spiffe://prod.mission.example/map/task-service` |
 | Debrief / Journal (if realized as a service) | `spiffe://prod.mission.example/map/debrief-service` |
 | Operator / AI-agent gateway | `spiffe://prod.mission.example/map/operator-gateway` |
+| MCP server, Phase B read-only (docs/mcp-spec-settlement.md D1) | `spiffe://prod.mission.example/map/mcp-reader` |
 
 Rules:
 - Every MAP service presents exactly one SPIFFE ID.
@@ -49,6 +50,7 @@ Any SPIFFE ID not explicitly allowed is rejected with 403.
 |--------|--------|--------------------|
 | `spiffe://…/map/operator-gateway` | Assignment Service, Task Service | All commands |
 | `spiffe://…/map/debrief-service` | Assignment Service, Task Service | Read-only queries only |
+| `spiffe://…/map/mcp-reader` | Assignment, Task, Platform Services | Named read ops only: `get_assignment`, `list_assignments`, `get_task`, `get_platform` |
 | Assignment Service ↔ Task Service | — | None (they communicate via the shared event journal) |
 
 **Rule D — Actor provenance in events**  

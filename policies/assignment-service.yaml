@@ -6,3 +6,6 @@ allow:
     operations: ["*"]
   - id: spiffe://prod.mission.example/map/debrief-service
     operations: ["get_assignment", "list_assignment_events"]
+  # Phase B MCP read-only identity (docs/mcp-spec-settlement.md D1). Read ops only.
+  - id: spiffe://prod.mission.example/map/mcp-reader
+    operations: ["get_assignment", "list_assignments"]
