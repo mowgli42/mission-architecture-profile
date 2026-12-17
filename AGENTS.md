@@ -11,6 +11,7 @@ Shared health pack lives in `.cursor/skills/` and `.cursor/rules/` — follow th
 - Test: `pytest tests/`
 - Lint / typecheck: none configured (add ruff/mypy if needed)
 - Demo: local reference services + debrief reconstruction (no Vercel)
+- Contracts: `python scripts/lint_contracts.py` (format: `contracts/README.md`)
 - Secrets: `bash scripts/scan-secrets.sh .` (add scripts/scan-secrets.sh + workflow if missing)
 
 ## Hard prohibitions
@@ -29,6 +30,7 @@ Shared health pack lives in `.cursor/skills/` and `.cursor/rules/` — follow th
 | Spec / schema | matching OpenSpec scenario still true + JSON Schema validates |
 | Debrief / reconstruction | run debrief/reconstruct.py on sample journal |
 | MCP server | `pytest tests/mcp_server` + `python mcp/server.py` from repo root with `PYTHONPATH` unset; matching scenario in `openspec/specs/mcp-server/spec.md` |
+| Service models / routes / events / schemas / `contracts/` | `python scripts/lint_contracts.py` exits 0 + `pytest tests/contracts`; update the contract in the same PR |
 | Secrets / TLS | `bash scripts/scan-secrets.sh .` passes (once present) |
 
 ## Source of truth
