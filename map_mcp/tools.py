@@ -82,6 +82,10 @@ def list_contracts() -> dict:
         resources.append({"uri": f"map://services/{k}/state-model", "description": f"{k} state model (from TRANSITIONS)", "path": None})
     resources += [{"uri": f"map://openspec/{c}", "description": f"OpenSpec {c}", "path": f"openspec/specs/{c}/spec.md"}
                   for c in openspec_capabilities()]
+    from map_mcp.contract_tools import contract_ids
+    resources += [{"uri": f"map://contracts/{n}", "description": f"Service contract {n}", "path": f"contracts/{n}/CONTRACT.md"} for n in contract_ids()]
+    resources += [{"uri": "map://contracts/data-dictionary", "description": "Contract data dictionary", "path": "contracts/data-dictionary.md"},
+                  {"uri": "map://contracts/README", "description": "Contract format spec", "path": "contracts/README.md"}]
     return {"ok": True, "resources": resources}
 
 @safe_tool

@@ -11,11 +11,11 @@ def test_inprocess():
         async with create_connected_server_and_client_session(build_server()) as client:
             tools = await client.list_tools()
             names = [t.name for t in tools.tools]
-            assert len(names) == 11
+            assert len(names) == 15
             prompts = await client.list_prompts()
             assert len(prompts.prompts) == 3
             templates = await client.list_resource_templates()
-            assert len(templates.resourceTemplates) == 5
+            assert len(templates.resourceTemplates) == 6
             resources = await client.list_resources()
             assert any(str(r.uri) == "map://skill/map-skill" for r in resources.resources)
             res = await client.call_tool("get_state_model", {"service_name": "platform"})

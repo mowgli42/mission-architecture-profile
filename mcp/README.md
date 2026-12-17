@@ -35,6 +35,10 @@ All tools return `{"ok": true, ...}` on success, or `{"ok": false, "error": {"co
 | `validate_envelope` / `validate_actor` | JSON Schema check of a caller-supplied envelope or actor |
 | `validate_state_transition_event` | schema check, plus a transition check when `service_name` is given |
 | `reconstruct_entity` | debrief reconstruction from caller-supplied events, with incompleteness evidence |
+| `list_service_contracts` | the service contracts and what each produces, consumes and exposes |
+| `get_service_contract` | one contract (front matter + Markdown), the data dictionary or the format README |
+| `check_contract_compatibility` | message-consistency check across all contracts, or one producer → consumer pair |
+| `lint_contract_draft` | lint a proposed CONTRACT.md against the repo before opening a PR (nothing is written) |
 
 Validators report `format_checked: false`, because uuid and date-time formats are not checked.
 
@@ -67,7 +71,7 @@ python mcp/server.py
 
 ## Resources
 
-`map://docs/{name}`, `map://skill/map-skill`, `map://schemas/{name}`, `map://services/{service}/service-md`, `map://services/{service}/state-model`, `map://openspec/{capability}`. These are allow-list only. Call `list_contracts` for the full list.
+`map://docs/{name}`, `map://skill/map-skill`, `map://schemas/{name}`, `map://services/{service}/service-md`, `map://services/{service}/state-model`, `map://openspec/{capability}`, `map://contracts/{name}` (a contract id, `data-dictionary` or `README`). These are allow-list only. Call `list_contracts` for the full list.
 
 ## Prompts
 

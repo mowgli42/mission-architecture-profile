@@ -71,3 +71,9 @@ def read_openspec(capability: str) -> str:
     if capability not in openspec_capabilities():
         raise McpToolError("UNKNOWN_RESOURCE", f"Unknown openspec capability {capability}")
     return read_allowed(f"openspec/specs/{capability}/spec.md")
+
+
+@_safe_resource
+def read_contract(name: str) -> str:
+    from map_mcp.contract_tools import contract_path
+    return contract_path(name).read_text()

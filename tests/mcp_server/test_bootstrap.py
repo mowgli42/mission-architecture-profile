@@ -20,7 +20,7 @@ def test_bootstrap_plain_start():
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 tools = await session.list_tools()
-                assert len(tools.tools) == 11
+                assert len(tools.tools) == 15
     asyncio.run(run(ROOT))
     with tempfile.TemporaryDirectory() as tmp:
         asyncio.run(run(Path(tmp)))
