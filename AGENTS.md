@@ -19,7 +19,7 @@ Shared health pack lives in `.cursor/skills/` and `.cursor/rules/` — follow th
 - Do not invent service routes or event schemas that are not in `schemas/` or OpenSpec. Update contracts first.
 - Do not rewrite OpenSpec / Gherkin-style scenarios to match a hoped-for future. Update them only when code already changed.
 - Do not drop correlation IDs or event journaling on state transitions.
-- MCP (`mcp/`, `docs/mcp-server.md`, `docs/mcp-spec-settlement.md`): Phase A is read-only and built. Build Phase B live reads only per `docs/mcp-build-spec-phase-b.md` (opt-in `MAP_MCP_LIVE_MODE`, GET-only, no identity headers). Do not build Phase C commands until gates G1–G10 in the settlement doc hold. Keep `mcp/` free of `__init__.py` (it would shadow the `mcp` SDK); put code in `map_mcp/`. Never copy `TRANSITIONS` tables, serve arbitrary file paths, or set `X-Verified-Actor-*` headers.
+- MCP (`mcp/`, `docs/mcp-server.md`, `docs/mcp-spec-settlement.md`): Phase A is read-only and built. Build Phase B live reads only per `docs/mcp-build-spec-phase-b.md` (opt-in `MAP_MCP_LIVE_MODE`, GET-only, no identity headers). The MCP server stays read-only: Phase C (commands) is out of scope (D5, settlement §6). Do not add tools that POST, transition or create entities; AI that must change data calls the owning service's API directly under its own identity. Keep `mcp/` free of `__init__.py` (it would shadow the `mcp` SDK); put code in `map_mcp/`. Never copy `TRANSITIONS` tables, serve arbitrary file paths, or set `X-Verified-Actor-*` headers.
 
 ## Verify by change type
 

@@ -1,19 +1,19 @@
 # MAP MCP Server — Design
 
-**Status**: Phase A built. Phase B specified (build-ready, local mode now; production gated). Phase C specified but **GATED**.
+**Status**: Phase A built. Phase B built (local mode; production gated by B1–B4). **Phase C is out of scope (D5, Toby 2026-12-17): the MCP server is read-only.** §15 is kept only as a record of the rejected design.
 **Gate**: issue #13 (parent #6). **Settlement record**: `docs/mcp-spec-settlement.md` (finding IDs F*, proposed contracts P*, gate criteria G*).
 **Audience**: an implementer who has only this repo plus `docs/mcp-build-spec.md` (A), `docs/mcp-build-spec-phase-b.md`, `docs/mcp-build-spec-phase-c.md`.
 **Rule**: everything below is grounded in repo files. Anything not in the repo is a **proposed contract (P-n)** that must be added to the repo before the dependent phase. Nothing is invented (`AGENTS.md`).
 
 ## 1. Purpose and non-goals
 
-**Purpose.** Give AI coding agents interactive, read-only access to MAP's normative contracts and pure checks (Phase A), read access to live service state (Phase B), and — only when gated criteria hold — a narrow path to *request* state transitions (Phase C). This is the "interactive discovery, validation, and diagnostic" role in MMA-001 §5.
+**Purpose.** Give AI coding agents interactive, read-only access to MAP's normative contracts and pure checks (Phase A), and read access to live service state (Phase B). It never changes state: an AI that needs to change data calls the owning service directly (D5). This is the "interactive discovery, validation, and diagnostic" role in MMA-001 §5.
 
 | In scope | Non-goals |
 |---|---|
 | A: repo specs, schemas, templates, state models; pure validation; reconstruction from supplied events | Owning or caching mission truth or any authoritative state |
 | B: GET reads of live services; advisory preflight | Authenticating humans/agents (operator-gateway does) |
-| C (gated): transition *requests* with the owning service as sole decider | Authorizing anything, or recording approvals |
+| ~~C: transition requests~~ — out of scope (D5) | Authorizing anything, or recording approvals |
 | Structured, never-raising errors | Replacing the Skill (MMA-001 §5) |
 | | Inventing routes, event types, headers, schemas |
 | | Being the CI gate (#18) |
@@ -46,9 +46,9 @@ The MCP server is an **agent-facing adapter surface**: read-mostly presentation 
 |---|---|---|---|
 | **A** | Read-only contract discovery, pure validation, reconstruction from supplied events. No network. | **Built** (PR #21) | none |
 | **B** | Read-only queries to live services (4 GET routes + advisory preflight). Tools registered only when configured. | **Specified.** *B-local* (loopback/direct) buildable now. *B-production* (via ingress with identity) needs B1–B4 | `docs/mcp-spec-settlement.md` §5 |
-| **C** | Transition *requests* (no creates in v1). Disabled by default, dry-run default. | **GATED**, specified for later build | G1–G10 |
+| **C** | Transition *requests*. | **OUT OF SCOPE (D5)** — not planned | — |
 
-**Why C is gated.** #13 says not to expand MCP until envelope, mission-thread and progress/auth baselines are stable. Services today default correlation/causation to random UUIDs (F7), have no `command_id` (P5), authorize commands with `"*"` only (F5/F6, P6), cannot carry provenance (F10), and expose no event-read route to verify effects (P3). Commands mutate authoritative state, and only the owning service decides validity (MMA-001 Rule 1, spiffe Rule A). `mission-thread` forbids an AI recommendation becoming an authorization by acceptance alone.
+**Why C was dropped (D5).** Business logic and authority stay in the owning service; a write path in the MCP would duplicate the service API and its controls. The gating analysis below is kept for the record. #13 says not to expand MCP until envelope, mission-thread and progress/auth baselines are stable. Services today default correlation/causation to random UUIDs (F7), have no `command_id` (P5), authorize commands with `"*"` only (F5/F6, P6), cannot carry provenance (F10), and expose no event-read route to verify effects (P3). Commands mutate authoritative state, and only the owning service decides validity (MMA-001 Rule 1, spiffe Rule A). `mission-thread` forbids an AI recommendation becoming an authorization by acceptance alone.
 
 Issue #13 items 2–4 (CI checks, mission-thread evidence, Skill templates) are not MCP-server scope. Item 1's "ownership claims" is deferred (Q3).
 
@@ -111,7 +111,7 @@ Missing file → `CONTRACT_FILE_MISSING`. Q9: `standards-routing` and `uci-messa
 |---|---|
 | **A, stdio** | Developer trust; no identity claims; no authorization decisions. MUST NOT fabricate an actor. |
 | **B** | Reads go to a configured service base URL. In *loopback* mode (local reference services) there is no identity; service GETs are unauthenticated today (F5). In *gateway* mode the MCP connects to the trusted ingress, which authenticates the MCP as its own principal and injects `VerifiedActorContext`. The MCP sends **no identity headers**. The principal is a **read-only** principal, not the `"*"` operator-gateway grant (D1: `spiffe://prod.mission.example/map/mcp-reader`; P2). |
-| **C (gated)** | Same ingress path with a **separate `ai_agent` principal**; services authorize by **named command operations** (P6), and the owning service decides state validity. The MCP's own env allow-list is a local safety filter, not authorization. |
+| **C (out of scope, D5)** | Same ingress path with a **separate `ai_agent` principal**; services authorize by **named command operations** (P6), and the owning service decides state validity. The MCP's own env allow-list is a local safety filter, not authorization. |
 | **Header forging** | MUST NOT set or forward `X-Verified-Actor-Id`/`-Kind`; enforced by a client wrapper and a grep test. |
 | **Actor provenance (Rule D)** | Actor on events comes from the verified peer/gateway principal, never tool arguments or bodies. No tool accepts `actor`. |
 | **Default deny** | A missing policy file is an empty deny-all policy (`load_service_policy`). |
@@ -199,7 +199,7 @@ Missing file → `CONTRACT_FILE_MISSING`. Q9: `standards-routing` and `uci-messa
 | Q8 | Leave off; #18 owns. | RECOMMENDED |
 | Q9 | Serve stable docs; mark routing/UCI docs "subject to #12". | RECOMMENDED |
 
-**Decisions recorded** (settlement doc §6, Toby 2026-12-16): D1 dedicated read-only identity for B, separate AI-agent identity for C; D2 `X-Correlation-ID` on reads; D3 `command_id` is a machine-generated idempotency key deduped by services; D4 Phase C v1 = transitions only. Still open: P7 approval linkage (#9).
+**Decisions recorded** (settlement doc §6, Toby 2026-12-16): D1 dedicated read-only identity for B, separate AI-agent identity for C; D2 `X-Correlation-ID` on reads; D3 `command_id` is a machine-generated idempotency key deduped by services; D4 Phase C v1 = transitions only. **D5 (2026-12-17): Phase C out of scope; D1's AI-agent identity, D3 and D4 are superseded.** P7 approval linkage (#9) no longer concerns the MCP.
 
 ## 14. Phase B design — live reads
 
@@ -243,7 +243,9 @@ Details carry `service`, `status`, `mcp_request_id` — never upstream body text
 ### 14.5 Provenance and freshness
 Every success includes `read.{upstream, route, retrieved_at, mcp_request_id, consistency:"point_in_time_read"}`. The record is the owning service's answer at that instant; the MCP asserts nothing more and caches nothing.
 
-## 15. Phase C design — commands (GATED)
+## 15. Phase C design — commands (OUT OF SCOPE, D5)
+
+> Not planned. Kept as a record of the rejected design; do not implement.
 
 ### 15.1 Tools (exact signatures in `docs/mcp-build-spec-phase-c.md`)
 

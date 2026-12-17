@@ -1,6 +1,8 @@
 # MCP Server — Phase C Build Spec (commands)
 
-> **GATED — DO NOT BUILD** until every criterion G1–G10 in `docs/mcp-spec-settlement.md` §5 is satisfied and checked off in the PR description. This spec fixes the shape so the build is mechanical once the contracts exist. If a "Requires" item is missing in the repo, stop and add the contract first (`AGENTS.md`).
+> **OUT OF SCOPE — DO NOT BUILD.** Phase C was dropped by D5 (Toby, 2026-12-17; `docs/mcp-spec-settlement.md` §6): the MCP server stays read-only, and AI that changes data talks to the owning service directly. Kept as a record only.
+>
+> Original gate (historical): build only when every criterion G1–G10 in `docs/mcp-spec-settlement.md` §5 is satisfied and checked off in the PR description. This spec fixes the shape so the build is mechanical once the contracts exist. If a "Requires" item is missing in the repo, stop and add the contract first (`AGENTS.md`).
 
 Design: `docs/mcp-server.md` §15. Builds on Phase B (`docs/mcp-build-spec-phase-b.md`).
 

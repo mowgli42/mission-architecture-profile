@@ -1,7 +1,7 @@
 # MCP Server
 
 ## Overview
-Behavior of the MAP MCP server (issue #13). Phase A: read-only contract discovery and pure validation over caller-supplied payloads. Phase B: read-only live queries. Phase C: transition requests, **GATED** (see `docs/mcp-spec-settlement.md` §5). Design: `docs/mcp-server.md`.
+Behavior of the MAP MCP server (issue #13). Phase A: read-only contract discovery and pure validation over caller-supplied payloads. Phase B: read-only live queries. Phase C (commands) is **out of scope** (D5, `docs/mcp-spec-settlement.md` §6): the server SHALL remain read-only. Design: `docs/mcp-server.md`.
 
 ## ADDED Requirements
 
@@ -104,7 +104,7 @@ The server SHALL NOT write files, issue commands, query live stores directly, or
 
 #### Scenario: Tool surface
 - **WHEN** a client lists tools
-- **THEN** none accepts an `actor` argument or performs a state-changing command unless the Phase C gate is satisfied and commands are enabled
+- **THEN** none accepts an `actor` argument or performs a state-changing command
 
 ## Phase B — live reads
 
@@ -196,9 +196,9 @@ The server SHALL cap list results.
 - **WHEN** `list_assignments` is called
 - **THEN** `count` equals `limit` and `truncated` is true
 
-## Phase C — commands (GATED)
+## Phase C — commands (OUT OF SCOPE)
 
-> Phase C requirements are **not in force** and no code SHALL implement them until every gate G1–G10 in `docs/mcp-spec-settlement.md` §5 is satisfied.
+> Dropped by D5 (2026-12-17). These requirements are **not in force** and no code SHALL implement them. They are kept as a record of the rejected design.
 
 ### Requirement: Commands are disabled by default
 The server SHALL NOT register `request_transition` unless `MAP_MCP_COMMANDS_ENABLED` is `true`, live mode is on, and the allow-list is non-empty.

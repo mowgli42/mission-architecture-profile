@@ -68,7 +68,7 @@
 - B3: the 3 GET routes use named ops (P2); a test shows 401 without actor and 403 for an unlisted actor.
 - B4: `X-Correlation-ID` sent by the MCP and echoed by services (D2, P4).
 
-**Phase C gate** — Phase C is **GATED**. Build only when **all** hold; each is checkable:
+**Phase C gate** — superseded by D5: Phase C is **out of scope**, so these gates are historical. They are kept because G2/G5 still describe good service hygiene:
 
 | Gate | Sibling | Criterion (checkable) |
 |---|---|---|
@@ -90,6 +90,7 @@
 | D1 | Phase B gets its own read-only identity `spiffe://prod.mission.example/map/mcp-reader`; Phase C gets a separate AI-agent identity `spiffe://prod.mission.example/map/mcp-agent` (kind `ai_agent`). | Q4 closed; B1; P6 names fixed. |
 | D2 | Correlation on reads follows common practice: `X-Correlation-ID` request header, reused if the caller supplies one, else a uuid4 per call; echoed by services, returned in tool results and logs. | Q5 header closed; P4 defined; B4. |
 | D3 | `command_id` is a machine-generated uuid4 idempotency key (MCP server / agent caller), not entered by a person. Services persist and dedupe it, returning the original result on replay. Human-approval linkage (P7) stays a Phase C gate. | P5 defined; G5 unchanged. |
-| D4 | Phase C v1 is state transitions only; entity creation is a later phase. | Phase C scope fixed. |
+| D4 | Phase C v1 is state transitions only; entity creation is a later phase. | Superseded by D5. |
+| D5 | (Toby, 2026-12-17) **Skip Phase C.** The MCP server stays read-only. An AI that needs to change data talks to the owning service directly, under its own identity. Service contracts become lintable Markdown and the MCP gains read-only contract checks instead. | D1's `mcp-agent`, D3 (MCP side), D4, P5–P7 as MCP prerequisites, G1–G10 and `docs/mcp-build-spec-phase-c.md` are out of scope. P5 (`command_id`) may still be adopted by services for their own clients. |
 
-Still open (not blocking Phase B): P7 approval linkage (#9); update `AGENTS.md` again when Phase B code merges.
+Still open: nothing for the MCP. #9 (approval linkage) and #10 (`command_id`) are no longer MCP prerequisites (D5).
