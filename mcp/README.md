@@ -1,6 +1,6 @@
 # MAP MCP Server
 
-Read-only Model Context Protocol server (stdio) that gives AI coding agents MAP's contracts: rules, SERVICE.md templates, state models, JSON Schemas and OpenSpec specs, plus pure validators over payloads the caller supplies.
+Read-only Model Context Protocol server (stdio) that gives AI coding agents MAP's contracts: rules, SERVICE.md templates, state models, JSON Schemas and OpenSpec specs, plus pure validators over payloads the caller supplies. It stays read-only: write tools (Phase C) are out of scope (D5, `docs/mcp-spec-settlement.md` §6).
 
 ## Status
 
