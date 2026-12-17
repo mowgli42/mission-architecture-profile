@@ -4,6 +4,7 @@ from datetime import datetime
 from functools import cache
 from typing import Any
 
+from map_mcp import registry
 from map_mcp.errors import McpToolError, safe_tool
 from map_mcp.limits import MAX_EVENTS, MAX_JSON_BYTES, check_name, check_string_size
 from map_mcp.registry import (
@@ -134,6 +135,8 @@ def validate_actor(actor_json: str) -> dict:
         raise McpToolError("INVALID_INPUT", "Top level must be an object")
     return _validate_schema(data, SCHEMAS["actor-context"], "actor-context")
 
+CREATION_FROM = "NONE"
+
 @safe_tool
 def validate_state_transition_event(event_json: str, service_name: str | None = None) -> dict:
     k = normalize_service(check_name(service_name, "service_name")) if service_name is not None else None
@@ -157,7 +160,19 @@ def validate_state_transition_event(event_json: str, service_name: str | None = 
 
     if k is not None and schema_valid:
         # Schema guarantees transition.from / transition.to are present strings.
-        tres = validate_transition(k, data["transition"]["from"], data["transition"]["to"])
+        frm, to = data["transition"]["from"], data["transition"]["to"]
+        if frm == CREATION_FROM:
+            # Creation event: services emit from="NONE" on create: valid only into the service's initial state.
+            init = registry.initial_state(k)
+            ok_init = to == init
+            out["transition_valid"] = ok_init
+            out["transition_detail"] = {"valid": ok_init, "service": k, "current_state": CREATION_FROM, "target_state": to,
+                                        "reason_code": None if ok_init else "NOT_INITIAL_STATE",
+                                        "reason": None if ok_init else f"creation must enter initial state {init!r}",
+                                        "allowed_targets": [init]}
+            out["valid"] = bool(schema_valid and ok_init)
+            return out
+        tres = validate_transition(k, frm, to)
         if not tres.get("ok"):
             return tres
         out["transition_valid"] = tres["valid"]

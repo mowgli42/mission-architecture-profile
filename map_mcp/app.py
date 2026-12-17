@@ -1,6 +1,7 @@
 from mcp.server.fastmcp import FastMCP
 
 from map_mcp import prompts, resources, tools
+from map_mcp.live_config import load_live_config
 
 
 def build_server() -> FastMCP:
@@ -18,6 +19,16 @@ def build_server() -> FastMCP:
     mcp.tool()(tools.validate_actor)
     mcp.tool()(tools.validate_state_transition_event)
     mcp.tool()(tools.reconstruct_entity)
+
+    cfg = load_live_config()
+    if cfg.mode != "off":
+        from map_mcp import live_tools
+        mcp.tool()(live_tools.get_assignment)
+        mcp.tool()(live_tools.list_assignments)
+        mcp.tool()(live_tools.get_task)
+        mcp.tool()(live_tools.get_platform)
+        mcp.tool()(live_tools.preflight_transition)
+        mcp.tool()(live_tools.get_live_config)
 
     # Resources
     mcp.resource("map://docs/{name}")(resources.read_doc)

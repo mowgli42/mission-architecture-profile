@@ -38,6 +38,33 @@ All tools return `{"ok": true, ...}` on success, or `{"ok": false, "error": {"co
 
 Validators report `format_checked: false`, because uuid and date-time formats are not checked.
 
+## Live reads (Phase B)
+
+Live reads are off by default. When `MAP_MCP_LIVE_MODE` is `loopback` or `gateway`, six more tools are registered. They only send GET requests, never send identity headers, and never follow redirects:
+- `get_assignment`, `list_assignments`, `get_task`, `get_platform`
+- `preflight_transition`
+- `get_live_config`
+
+### Environment Variables
+- `MAP_MCP_LIVE_MODE`: `off` (default), `loopback`, or `gateway`.
+- `MAP_MCP_ASSIGNMENT_URL`, `MAP_MCP_TASK_URL`, `MAP_MCP_PLATFORM_URL`: Base URLs for services.
+- `MAP_MCP_CONNECT_TIMEOUT_S`: (Default 2) Connect timeout.
+- `MAP_MCP_READ_TIMEOUT_S`: (Default 5) Read timeout.
+- Gateway only options: `MAP_MCP_TLS_CA`, `MAP_MCP_TLS_CLIENT_CERT`, `MAP_MCP_TLS_CLIENT_KEY`.
+
+Every request sends `X-Correlation-ID` (D2). Tools #12–#16 take an optional `correlation_id`. When it is omitted, a uuid4 is generated. Each result's `read` metadata reports `correlation_id` and `correlation_echoed`. The reference services echo a well-formed header.
+
+> **Note**: `gateway` mode is not production-ready until B1–B4 in `docs/mcp-spec-settlement.md` §5 are done. Service GET routes don't check identity yet. The `mcp-reader` identity and the policy union fix are in a separate PR.
+
+### Loopback Example
+```bash
+export MAP_MCP_LIVE_MODE="loopback"
+export MAP_MCP_ASSIGNMENT_URL="http://127.0.0.1:8001"
+export MAP_MCP_TASK_URL="http://127.0.0.1:8002"
+export MAP_MCP_PLATFORM_URL="http://127.0.0.1:8003"
+python mcp/server.py
+```
+
 ## Resources
 
 `map://docs/{name}`, `map://skill/map-skill`, `map://schemas/{name}`, `map://services/{service}/service-md`, `map://services/{service}/state-model`, `map://openspec/{capability}`. These are allow-list only. Call `list_contracts` for the full list.
