@@ -1,0 +1,20 @@
+name: functional
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  functional:
+    name: functional
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run Gherkin scenarios
+        env:
+          PYTHONPATH: services/assignment-service/src:services/task-service/src:services/platform-service/src:.
+        run: pytest -q --gherkin-terminal-reporter tests/functional/
